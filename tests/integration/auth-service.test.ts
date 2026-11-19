@@ -7,6 +7,9 @@ import { db } from "@/prisma/db";
 async function cleanDatabase() {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
+  await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
+  await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
 }
 

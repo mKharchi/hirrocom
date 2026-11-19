@@ -15,6 +15,9 @@
 /test-results/
 /playwright-report/
 
+# uploads
+/public/uploads/
+
 # next.js
 /.next/
 /out/

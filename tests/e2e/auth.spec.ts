@@ -7,6 +7,9 @@ const admin = { username: "admin", password: "un-mot-de-passe-solide" };
 test.beforeAll(async () => {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
+  await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
+  await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
   await db.orm.public.User.create({ name: "Administrateur", username: admin.username, passwordHash: await hashPassword(admin.password), role: "ADMIN" });
 });
@@ -14,6 +17,9 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
+  await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
+  await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
 });
 

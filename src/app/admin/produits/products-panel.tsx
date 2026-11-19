@@ -1,0 +1,402 @@
+"use client";
+
+import { type ChangeEvent, type FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { SafeProduct } from "@/lib/products/types";
+
+export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduct[] }) {
+  const router = useRouter();
+
+  const [products, setProducts] = useState<SafeProduct[]>(initialProducts);
+  const [editingProduct, setEditingProduct] = useState<SafeProduct | null>(null);
+
+  const [id, setId] = useState<string>("");
+  const [name, setName] = useState<string>("");
+  const [price, setPrice] = useState<string>("");
+  const [isAvailable, setIsAvailable] = useState<boolean>(true);
+  const [pictureUrl, setPictureUrl] = useState<string>("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>("");
+
+  const [search, setSearch] = useState<string>("");
+  const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
+
+  const [error, setError] = useState<string>("");
+  const [pending, setPending] = useState<boolean>(false);
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] || null;
+    setSelectedFile(file);
+    if (file) {
+      setPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setPreviewUrl("");
+    }
+  }
+
+  function startEditing(product: SafeProduct) {
+    setEditingProduct(product);
+    setId(String(product.id));
+    setName(product.name);
+    setPrice(product.price);
+    setIsAvailable(product.isAvailable);
+    setPictureUrl(product.pictureUrl || "");
+    setSelectedFile(null);
+    setPreviewUrl(product.pictureUrl || "");
+    setError("");
+  }
+
+  function cancelEditing() {
+    setEditingProduct(null);
+    setId("");
+    setName("");
+    setPrice("");
+    setIsAvailable(true);
+    setPictureUrl("");
+    setSelectedFile(null);
+    setPreviewUrl("");
+    setError("");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setPending(true);
+
+    try {
+      let finalPictureUrl = pictureUrl.trim() || null;
+
+      // If user uploaded a new file, upload it first
+      if (selectedFile) {
+        const uploadData = new FormData();
+        uploadData.append("file", selectedFile);
+        const uploadRes = await fetch("/api/v1/upload", {
+          method: "POST",
+          body: uploadData,
+        });
+
+        const uploadPayload = await uploadRes.json().catch(() => null);
+        if (!uploadRes.ok) {
+          setError(uploadPayload?.error?.message ?? "Erreur lors du téléversement de l'image.");
+          setPending(false);
+          return;
+        }
+
+        finalPictureUrl = uploadPayload.data.url;
+      }
+
+      if (editingProduct) {
+        // Edit existing product
+        const response = await fetch(`/api/v1/products/${editingProduct.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            price,
+            isAvailable,
+            pictureUrl: finalPictureUrl,
+          }),
+        });
+
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          setError(payload?.error?.message ?? "Impossible de mettre à jour le produit.");
+          setPending(false);
+          return;
+        }
+
+        setProducts((prev) =>
+          prev.map((p) => (p.id === editingProduct.id ? payload.data : p))
+        );
+        cancelEditing();
+      } else {
+        // Create new product
+        const response = await fetch("/api/v1/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: Number(id),
+            name,
+            price,
+            isAvailable,
+            pictureUrl: finalPictureUrl,
+          }),
+        });
+
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          setError(payload?.error?.message ?? "Impossible de créer le produit.");
+          setPending(false);
+          return;
+        }
+
+        setProducts((prev) => [payload.data, ...prev]);
+        cancelEditing();
+      }
+
+      router.refresh();
+    } catch {
+      setError("Une erreur inattendue est survenue.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function toggleAvailability(product: SafeProduct) {
+    try {
+      const response = await fetch(`/api/v1/products/${product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isAvailable: !product.isAvailable }),
+      });
+
+      if (!response.ok) return;
+
+      const payload = await response.json();
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? payload.data : p))
+      );
+      router.refresh();
+    } catch {
+      // Ignored in quick toggle
+    }
+  }
+
+  const filteredProducts = products.filter((p) => {
+    const matchesSearch =
+      search === "" ||
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      String(p.id).includes(search);
+
+    const matchesAvailability =
+      availabilityFilter === "all" ||
+      (availabilityFilter === "available" && p.isAvailable) ||
+      (availabilityFilter === "unavailable" && !p.isAvailable);
+
+    return matchesSearch && matchesAvailability;
+  });
+
+  return (
+    <div className="admin-grid">
+      {/* Product Form */}
+      <section className="card">
+        <h2>{editingProduct ? `Modifier le produit #${editingProduct.id}` : "Ajouter un produit"}</h2>
+        <p className="muted">
+          {editingProduct
+            ? "Mettez à jour les informations du produit."
+            : "Renseignez les détails du nouveau produit avec son identifiant existant."}
+        </p>
+
+        <form className="stack" onSubmit={handleSubmit}>
+          <label>
+            Identifiant du produit (ID)
+            <input
+              name="id"
+              type="number"
+              min="1"
+              required
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              disabled={!!editingProduct || pending}
+              placeholder="ex: 101"
+            />
+          </label>
+
+          <label>
+            Nom du produit
+            <input
+              name="name"
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={pending}
+              placeholder="ex: Café Arabica 250g"
+            />
+          </label>
+
+          <label>
+            Prix unitaire (DA)
+            <input
+              name="price"
+              required
+              pattern="^\d+(\.\d{1,2})?$"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              disabled={pending}
+              placeholder="ex: 1200.00"
+            />
+          </label>
+
+          <label>
+            Photo du produit (Fichier)
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFileChange}
+              disabled={pending}
+            />
+          </label>
+
+          <label>
+            Ou lien direct de l&apos;image (URL)
+            <input
+              type="text"
+              value={pictureUrl}
+              onChange={(e) => {
+                setPictureUrl(e.target.value);
+                if (!selectedFile) setPreviewUrl(e.target.value);
+              }}
+              disabled={pending}
+              placeholder="https://... ou /uploads/..."
+            />
+          </label>
+
+          {previewUrl ? (
+            <div className="image-preview-container">
+              <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.4rem" }}>
+                Aperçu de l&apos;image :
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewUrl} alt="Aperçu" className="product-thumb-large" />
+            </div>
+          ) : null}
+
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginTop: "0.5rem" }}>
+            <input
+              type="checkbox"
+              id="isAvailable"
+              style={{ width: "auto", margin: 0 }}
+              checked={isAvailable}
+              onChange={(e) => setIsAvailable(e.target.checked)}
+              disabled={pending}
+            />
+            <label htmlFor="isAvailable" style={{ margin: 0, fontWeight: "normal", cursor: "pointer" }}>
+              Produit disponible à la vente
+            </label>
+          </div>
+
+          {error ? (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <div style={{ display: "flex", gap: "0.8rem", marginTop: "0.5rem" }}>
+            <button type="submit" disabled={pending}>
+              {pending
+                ? "Enregistrement…"
+                : editingProduct
+                ? "Mettre à jour"
+                : "Créer le produit"}
+            </button>
+            {editingProduct ? (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={cancelEditing}
+                disabled={pending}
+              >
+                Annuler
+              </button>
+            ) : null}
+          </div>
+        </form>
+      </section>
+
+      {/* Product List */}
+      <section className="card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.8rem" }}>
+          <h2>Catalogue ({filteredProducts.length})</h2>
+          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+            <input
+              type="search"
+              placeholder="Rechercher (nom ou ID)…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ margin: 0, padding: "0.45rem 0.7rem", width: "190px" }}
+              aria-label="Rechercher des produits"
+            />
+            <select
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value)}
+              style={{ padding: "0.45rem 0.6rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+              aria-label="Filtrer par disponibilité"
+            >
+              <option value="all">Tous</option>
+              <option value="available">Disponibles</option>
+              <option value="unavailable">Indisponibles</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="table-wrap" style={{ marginTop: "1rem" }}>
+          <table>
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>ID</th>
+                <th>Nom</th>
+                <th>Prix unitaire</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredProducts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
+                    Aucun produit trouvé.
+                  </td>
+                </tr>
+              ) : (
+                filteredProducts.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      {p.pictureUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={p.pictureUrl} alt={`Photo de ${p.name}`} className="product-thumb" />
+                      ) : (
+                        <div className="product-thumb-placeholder" title="Pas d'image">
+                          📦
+                        </div>
+                      )}
+                    </td>
+                    <td><strong>#{p.id}</strong></td>
+                    <td>{p.name}</td>
+                    <td>{Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA</td>
+                    <td>
+                      <span className={p.isAvailable ? "badge badge-success" : "badge badge-muted"}>
+                        {p.isAvailable ? "Disponible" : "Indisponible"}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: "0.4rem" }}>
+                        <button
+                          type="button"
+                          className="button-secondary"
+                          style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                          onClick={() => startEditing(p)}
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          type="button"
+                          className="button-secondary"
+                          style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                          onClick={() => toggleAvailability(p)}
+                        >
+                          {p.isAvailable ? "Désactiver" : "Activer"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

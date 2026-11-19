@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { requireAdmin, requireCurrentUser } from "@/lib/auth/service";
+import { createProduct, listProducts } from "@/lib/products/service";
+import { createProductSchema } from "@/lib/products/validation";
+import { apiError, handleApiError, jsonBody } from "@/lib/http";
+
+export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  try {
+    await requireCurrentUser();
+
+    const url = new URL(request.url);
+    const search = url.searchParams.get("search") || undefined;
+    const availableParam = url.searchParams.get("available");
+    const availableOnly =
+      availableParam === "true"
+        ? true
+        : availableParam === "false"
+        ? false
+        : undefined;
+
+    const limitParam = Number(url.searchParams.get("limit") || "25");
+    const limit = Number.isInteger(limitParam) && limitParam > 0 ? limitParam : 25;
+    const cursorParam = url.searchParams.get("cursor");
+    const cursor =
+      cursorParam && /^\d+$/.test(cursorParam) ? Number(cursorParam) : undefined;
+
+    const result = await listProducts({
+      search,
+      availableOnly,
+      limit,
+      cursor,
+    });
+
+    return NextResponse.json(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const admin = await requireAdmin();
+    const input = createProductSchema.parse(await jsonBody(request));
+    const product = await createProduct(input, admin.id);
+
+    if (!product) {
+      return apiError(409, "Un produit avec cet identifiant existe déjà.");
+    }
+
+    return NextResponse.json({ data: product }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

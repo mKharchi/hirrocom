@@ -17,3 +17,32 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); } h2 { font-size: 1.2rem; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
 .page-header h1 { margin-bottom: 0; }.eyebrow { color: var(--brand); font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }.muted { color: var(--muted); line-height: 1.5; }.stack { display: grid; gap: 1rem; margin-top: 1.5rem; }.stack label { font-size: .92rem; font-weight: 700; }.form-error { color: #b42318; font-size: .9rem; margin-bottom: 0; }.button-secondary { background: white; border: 1px solid var(--border); color: var(--foreground); }.admin-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); }.card, .notice { padding: 1.5rem; }.table-wrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; } th, td { border-bottom: 1px solid var(--border); padding: .8rem .5rem; text-align: left; } th { color: var(--muted); font-size: .8rem; text-transform: uppercase; }
 @media (max-width: 720px) { .dashboard { padding-top: 1.5rem; }.admin-grid { grid-template-columns: 1fr; }.page-header { align-items: flex-start; flex-direction: column; } }
+
+/* Admin Nav Tabs */
+.admin-nav { display: flex; gap: 0.5rem; margin-bottom: 2rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; }
+.admin-nav-link { text-decoration: none; color: var(--muted); font-weight: 600; padding: 0.5rem 1rem; border-radius: 8px; transition: all 0.15s ease; }
+.admin-nav-link:hover { color: var(--foreground); background: #e8eef8; }
+.admin-nav-link-active { color: var(--brand); background: #e8eef8; font-weight: 700; }
+
+/* Product Images & Thumbnails */
+.product-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+.product-thumb-large { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); margin-top: 0.35rem; }
+.product-thumb-placeholder { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 6px; background: #eef2f8; border: 1px solid var(--border); font-size: 1.2rem; }
+.image-preview-container { margin-top: 0.5rem; }
+
+/* Badges */
+.badge { display: inline-flex; align-items: center; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; }
+.badge-success { background: #e6f8ee; color: #087443; border: 1px solid #b7ebd0; }
+.badge-muted { background: #f2f4f7; color: #667085; border: 1px solid #d0d5dd; }
+
+/* Commercial Product Catalog Grid */
+.product-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 1rem; }
+.product-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: white; box-shadow: 0 4px 12px #17203306; display: flex; flex-direction: column; }
+.product-card-image { height: 160px; background: #f0f4fa; display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--border); }
+.product-card-img { width: 100%; height: 100%; object-fit: cover; }
+.product-card-placeholder { font-size: 3rem; opacity: 0.5; }
+.product-card-content { padding: 1rem; display: flex; flex-direction: column; flex-grow: 1; }
+.product-card-id { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+.product-card-title { font-size: 1.05rem; margin: 0.25rem 0 0.5rem 0; font-weight: 700; color: var(--foreground); }
+.product-card-price { font-size: 1.15rem; font-weight: 800; color: var(--brand); margin: 0; }
+
