@@ -1,5 +1,24 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## PostgreSQL with Docker
+
+Install and start Docker Desktop, then copy `.env.example` to `.env` if you have not already created a local environment file. The example connection URL matches the database credentials configured for local development in `compose.yaml`.
+
+Start PostgreSQL and wait for its health check:
+
+```bash
+docker compose up -d --wait
+```
+
+Initialize the database tables, then start the app:
+
+```bash
+npx prisma db init
+npm run dev
+```
+
+PostgreSQL is available at `localhost:5434` (mapped to port 5432 inside the container). Stop the container with `docker compose down`; its data remains in the `postgres_data` volume. To delete the database and all its data, run `docker compose down -v`. The credentials in the Compose file are for local development only.
+
 ## Getting Started
 
 First, run the development server:

@@ -1,0 +1,74 @@
+// use prisma-8
+
+enum UserRole {
+  ADMIN
+  COMMERCIAL
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  username        String    @unique
+  passwordHash    String
+  name            String
+  role            UserRole  @default(COMMERCIAL)
+  createdById     Int?
+  createdBy       User?     @relation("UserCreator", fields: [createdById], references: [id])
+  usersCreated    User[]    @relation("UserCreator")
+  productsCreated Product[] @relation("ProductCreator")
+  orders          Order[]   @relation("CommercialOrders")
+  createdAt       DateTime  @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+}
+
+model Product {
+  id          Int         @id 
+  name        String
+  pictureUrl  String?
+  price       NumericString(10, 2)
+  isAvailable Boolean     @default(true)
+  createdById Int?
+  createdBy   User?       @relation("ProductCreator", fields: [createdById], references: [id])
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  commercialId  Int
+  commercial    User        @relation("CommercialOrders", fields: [commercialId], references: [id])
+  customerName  String
+  customerPhone String
+  wilaya        String
+  commune       String
+  totalAmount   NumericString(10, 2)
+  status        OrderStatus @default(PENDING)
+  items         OrderItem[]
+  createdAt     DateTime    @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+}
+
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice NumericString(10, 2)
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@unique([orderId, productId])
+}
+
+
+
