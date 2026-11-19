@@ -7,16 +7,24 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "contract:emit": "prisma contract emit"
+    "contract:emit": "prisma contract emit",
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "tsx scripts/run-with-test-db.ts --migrate npx vitest run --config vitest.integration.config.ts",
+    "test:e2e": "tsx scripts/run-with-test-db.ts --migrate npx playwright test"
   },
   "dependencies": {
     "@prisma/orm-postgres": "^8.0.0-rc.24",
+    "argon2": "^0.45.2",
     "dotenv": "^18.0.10",
     "next": "16.4.5",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@prisma/cli-engine": "^0.10.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
@@ -26,6 +34,8 @@
     "eslint-config-next": "16.4.5",
     "prisma": "^8.0.0-rc.34",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

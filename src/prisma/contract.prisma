@@ -24,7 +24,28 @@ model User {
   usersCreated    User[]    @relation("UserCreator")
   productsCreated Product[] @relation("ProductCreator")
   orders          Order[]   @relation("CommercialOrders")
+  sessions        Session[] @relation("UserSessions")
   createdAt       DateTime  @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+}
+
+model Session {
+  id         Int      @id @default(autoincrement())
+  tokenHash  String   @unique
+  userId     Int
+  user       User     @relation("UserSessions", fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now()) @onCreate(now())
+  createdAt  DateTime @default(now()) @onCreate(now())
+  updatedAt  temporal.UpdatedAt
+}
+
+model AuthThrottle {
+  key             String   @id
+  failedAttempts  Int      @default(0)
+  windowStartedAt DateTime
+  lockedUntil     DateTime?
+  createdAt       DateTime @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 }
 
