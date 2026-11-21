@@ -17,8 +17,10 @@
   "dependencies": {
     "@prisma/orm-postgres": "^8.0.0-rc.24",
     "argon2": "^0.45.2",
+    "cloudinary": "^2.11.0",
     "dotenv": "^18.0.10",
     "next": "16.4.5",
+    "next-cloudinary": "^7.1.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "^4.6.7"
@@ -36,6 +38,6 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.1"
   }
 }
