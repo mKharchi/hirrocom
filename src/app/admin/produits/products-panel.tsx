@@ -1,6 +1,7 @@
 "use client";
 
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type FormEvent, useState } from "react";
+import { CldUploadButton } from "next-cloudinary";
 import { useRouter } from "next/navigation";
 import type { SafeProduct } from "@/lib/products/types";
 
@@ -15,7 +16,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [price, setPrice] = useState<string>("");
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
   const [pictureUrl, setPictureUrl] = useState<string>("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
 
   const [search, setSearch] = useState<string>("");
@@ -24,15 +25,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [error, setError] = useState<string>("");
   const [pending, setPending] = useState<boolean>(false);
 
-  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] || null;
-    setSelectedFile(file);
-    if (file) {
-      setPreviewUrl(URL.createObjectURL(file));
-    } else {
-      setPreviewUrl("");
-    }
-  }
+
 
   function startEditing(product: SafeProduct) {
     setEditingProduct(product);
@@ -41,7 +34,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     setPrice(product.price);
     setIsAvailable(product.isAvailable);
     setPictureUrl(product.pictureUrl || "");
-    setSelectedFile(null);
+  //  setSelectedFile(null);
     setPreviewUrl(product.pictureUrl || "");
     setError("");
   }
@@ -53,7 +46,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     setPrice("");
     setIsAvailable(true);
     setPictureUrl("");
-    setSelectedFile(null);
+ //   setSelectedFile(null);
     setPreviewUrl("");
     setError("");
   }
@@ -67,24 +60,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
       let finalPictureUrl = pictureUrl.trim() || null;
 
       // If user uploaded a new file, upload it first
-      if (selectedFile) {
-        const uploadData = new FormData();
-        uploadData.append("file", selectedFile);
-        const uploadRes = await fetch("/api/v1/upload", {
-          method: "POST",
-          body: uploadData,
-        });
-
-        const uploadPayload = await uploadRes.json().catch(() => null);
-        if (!uploadRes.ok) {
-          setError(uploadPayload?.error?.message ?? "Erreur lors du téléversement de l'image.");
-          setPending(false);
-          return;
-        }
-
-        finalPictureUrl = uploadPayload.data.url;
-      }
-
+     
       if (editingProduct) {
         // Edit existing product
         const response = await fetch(`/api/v1/products/${editingProduct.id}`, {
@@ -228,17 +204,50 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             />
           </label>
 
-          <label>
-            Photo du produit (Fichier)
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={handleFileChange}
-              disabled={pending}
-            />
-          </label>
+          <div>
+            <p className="muted" style={{ marginBottom: "0.5rem" }}>
+              Photo du produit
+            </p>
 
-          <label>
+            <CldUploadButton
+              uploadPreset="hirrocom_products"
+              signatureEndpoint="/api/v1/cloudinary/signature"
+              options={{
+                folder: "hirrocom/products",
+                sources: ["local"],
+                multiple: false,
+                maxFiles: 1,
+                clientAllowedFormats: ["jpg", "jpeg", "png", "webp"],
+                maxFileSize: 5_000_000,
+                resourceType: "image",
+              }}
+              onSuccess={(result) => {
+                if (
+                  result.info &&
+                  typeof result.info === "object" &&
+                  "secure_url" in result.info
+                ) {
+                  const secureUrl = result.info.secure_url;
+
+                  if (typeof secureUrl === "string") {
+                    setPictureUrl(secureUrl);
+                    setPreviewUrl(secureUrl);
+                    setError("");
+                  }
+                }
+              }}
+              onError={() => {
+                setError("Le téléversement Cloudinary a échoué.");
+              }}
+              className="button-secondary"
+              
+            >
+              Téléverser une image
+            </CldUploadButton>
+          </div>
+
+          {/*
+            <label>
             Ou lien direct de l&apos;image (URL)
             <input
               type="text"
@@ -250,7 +259,8 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
               disabled={pending}
               placeholder="https://... ou /uploads/..."
             />
-          </label>
+            </label>
+          */}
 
           {previewUrl ? (
             <div className="image-preview-container">
