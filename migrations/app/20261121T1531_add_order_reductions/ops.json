@@ -1,0 +1,335 @@
+[
+  {
+    "id": "column.public.Order.reductionType",
+    "label": "Add column \"reductionType\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reductionType",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reductionType\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionType"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reductionType\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reductionType\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"reductionType\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reductionType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reductionType\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"reductionType\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionType",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.reductionValue",
+    "label": "Add column \"reductionValue\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reductionValue",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reductionValue\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionValue"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reductionValue\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reductionValue\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"reductionValue\" numeric(10,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reductionValue\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionValue"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reductionValue\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"reductionValue\" has type \"numeric(10,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionValue",
+          "numeric(10,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Order.reductionAmount",
+    "label": "Add column reductionAmount to Order",
+    "summary": "Adds column reductionAmount to table Order",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Order"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"reductionAmount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reductionAmount\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reductionAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"reductionAmount\" numeric(10,2) DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"reductionAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ALTER COLUMN \"reductionAmount\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reductionAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reductionAmount\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"reductionAmount\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionAmount",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"reductionAmount\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionAmount"
+        ]
+      },
+      {
+        "description": "verify column \"reductionAmount\" has type \"numeric(10,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "reductionAmount",
+          "numeric(10,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.Order.subtotalAmount",
+    "label": "Add column subtotalAmount to Order",
+    "summary": "Adds column subtotalAmount to table Order",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Order"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"subtotalAmount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "subtotalAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"subtotalAmount\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"subtotalAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"subtotalAmount\" numeric(10,2) DEFAULT (0) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"subtotalAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ALTER COLUMN \"subtotalAmount\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"subtotalAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "subtotalAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"subtotalAmount\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"subtotalAmount\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "subtotalAmount",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"subtotalAmount\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "subtotalAmount"
+        ]
+      },
+      {
+        "description": "verify column \"subtotalAmount\" has type \"numeric(10,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "subtotalAmount",
+          "numeric(10,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.Order_reductionType_check_e5ba5667",
+    "label": "Add check constraint \"Order_reductionType_check_e5ba5667\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_reductionType_check_e5ba5667",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_reductionType_check_e5ba5667\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_reductionType_check_e5ba5667",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_reductionType_check_e5ba5667\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Order_reductionType_check_e5ba5667\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"Order_reductionType_check_e5ba5667\" CHECK (\"reductionType\" IN ('PERCENTAGE', 'FIXED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Order_reductionType_check_e5ba5667\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Order_reductionType_check_e5ba5667",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -57,7 +57,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     setPending(true);
 
     try {
-      let finalPictureUrl = pictureUrl.trim() || null;
+      const finalPictureUrl = pictureUrl.trim() || null;
 
       // If user uploaded a new file, upload it first
      

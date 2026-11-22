@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'ee25302f1d5b868659a21d17121c5791ab037cd6cf170650f2901024fd2af1ad'>;
+  StorageHashBase<'fd2806150fbe1b1222bc18255b665b910ba7682e0ebc9c7ab44b9ae385870d38'>;
 export type ExecutionHash =
   ExecutionHashBase<'9d8b1b1f186cb5154fee774949ce2109635203177700c2232af8992616864737'>;
 export type ProfileHash =
@@ -279,9 +279,15 @@ type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
       readonly Order: {
+        readonly reductionType: {
+          readonly output: 'PERCENTAGE' | 'FIXED';
+          readonly input: 'PERCENTAGE' | 'FIXED';
+        };
         readonly status: {
-          readonly output: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-          readonly input: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          readonly output:
+            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          readonly input:
+            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         };
       };
       readonly User: {
@@ -312,9 +318,14 @@ export type FieldInputTypes = FieldTypesFromDomain<
 type ColumnTypeOverrides = {
   readonly public: {
     readonly Order: {
+      readonly reductionType: {
+        readonly output: 'PERCENTAGE' | 'FIXED';
+        readonly input: 'PERCENTAGE' | 'FIXED';
+      };
       readonly status: {
-        readonly output: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-        readonly input: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly output:
+          'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input: 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
       };
     };
     readonly User: {
@@ -357,19 +368,26 @@ export namespace Models {
     customerName: FieldOutputTypes['public']['Order']['customerName'];
     customerPhone: FieldOutputTypes['public']['Order']['customerPhone'];
     id: FieldOutputTypes['public']['Order']['id'];
+    preparedById: FieldOutputTypes['public']['Order']['preparedById'];
+    reductionAmount: FieldOutputTypes['public']['Order']['reductionAmount'];
+    reductionType: FieldOutputTypes['public']['Order']['reductionType'];
+    reductionValue: FieldOutputTypes['public']['Order']['reductionValue'];
     status: FieldOutputTypes['public']['Order']['status'];
+    subtotalAmount: FieldOutputTypes['public']['Order']['subtotalAmount'];
     totalAmount: FieldOutputTypes['public']['Order']['totalAmount'];
     updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
     wilaya: FieldOutputTypes['public']['Order']['wilaya'];
     commercial: public_User;
     items: public_OrderItem[];
-    readonly [RelationKeys]?: 'commercial' | 'items';
+    preparedBy: public_User | null;
+    readonly [RelationKeys]?: 'commercial' | 'items' | 'preparedBy';
   };
   export type public_OrderItem = {
     createdAt: FieldOutputTypes['public']['OrderItem']['createdAt'];
     id: FieldOutputTypes['public']['OrderItem']['id'];
     orderId: FieldOutputTypes['public']['OrderItem']['orderId'];
     productId: FieldOutputTypes['public']['OrderItem']['productId'];
+    productName: FieldOutputTypes['public']['OrderItem']['productName'];
     quantity: FieldOutputTypes['public']['OrderItem']['quantity'];
     unitPrice: FieldOutputTypes['public']['OrderItem']['unitPrice'];
     updatedAt: FieldOutputTypes['public']['OrderItem']['updatedAt'];
@@ -412,11 +430,12 @@ export namespace Models {
     username: FieldOutputTypes['public']['User']['username'];
     createdBy: public_User | null;
     orders: public_Order[];
+    ordersPrepared: public_Order[];
     productsCreated: public_Product[];
     sessions: public_Session[];
     usersCreated: public_User[];
     readonly [RelationKeys]?:
-      'createdBy' | 'orders' | 'productsCreated' | 'sessions' | 'usersCreated';
+      'createdBy' | 'orders' | 'ordersPrepared' | 'productsCreated' | 'sessions' | 'usersCreated';
   };
 }
 
@@ -546,14 +565,47 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly preparedById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reductionAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly reductionType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reductionValue: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly default: {
                     readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'CONFIRMED'>;
                   };
+                  readonly many: false;
+                };
+                readonly subtotalAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
                   readonly many: false;
                 };
                 readonly totalAmount: {
@@ -586,6 +638,12 @@ type ContractBase = Omit<
                   readonly columns: readonly ['commercialId'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'Order_preparedById_idx_1dcf84f2';
+                  readonly prefix: 'Order_preparedById_idx';
+                  readonly columns: readonly ['preparedById'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -593,6 +651,18 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Order';
                     readonly columns: readonly ['commercialId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['preparedById'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -631,6 +701,12 @@ type ContractBase = Omit<
                 readonly productId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly productName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -954,12 +1030,17 @@ type ContractBase = Omit<
             readonly OrderStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
-                'PENDING',
                 'CONFIRMED',
+                'PREPARING',
+                'READY',
                 'SHIPPED',
                 'DELIVERED',
                 'CANCELLED',
               ];
+            };
+            readonly ReductionType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PERCENTAGE', 'FIXED'];
             };
             readonly UserRole: {
               readonly kind: 'valueSet';
@@ -1077,9 +1158,41 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly preparedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly reductionAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly reductionType: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reductionValue: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
               readonly status: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly subtotalAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
               };
               readonly totalAmount: {
                 readonly nullable: false;
@@ -1123,6 +1236,15 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['orderId'];
                 };
               };
+              readonly preparedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['preparedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'Order';
@@ -1134,7 +1256,12 @@ type ContractBase = Omit<
                 readonly customerName: { readonly column: 'customerName' };
                 readonly customerPhone: { readonly column: 'customerPhone' };
                 readonly id: { readonly column: 'id' };
+                readonly preparedById: { readonly column: 'preparedById' };
+                readonly reductionAmount: { readonly column: 'reductionAmount' };
+                readonly reductionType: { readonly column: 'reductionType' };
+                readonly reductionValue: { readonly column: 'reductionValue' };
                 readonly status: { readonly column: 'status' };
+                readonly subtotalAmount: { readonly column: 'subtotalAmount' };
                 readonly totalAmount: { readonly column: 'totalAmount' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly wilaya: { readonly column: 'wilaya' };
@@ -1162,6 +1289,10 @@ type ContractBase = Omit<
               readonly productId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly productName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly quantity: {
                 readonly nullable: false;
@@ -1218,6 +1349,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly orderId: { readonly column: 'orderId' };
                 readonly productId: { readonly column: 'productId' };
+                readonly productName: { readonly column: 'productName' };
                 readonly quantity: { readonly column: 'quantity' };
                 readonly unitPrice: { readonly column: 'unitPrice' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -1444,6 +1576,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['commercialId'];
                 };
               };
+              readonly ordersPrepared: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['preparedById'];
+                };
+              };
               readonly productsCreated: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1495,11 +1638,19 @@ type ContractBase = Omit<
           readonly OrderStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
-              { readonly name: 'PENDING'; readonly value: 'PENDING' },
               { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+              { readonly name: 'PREPARING'; readonly value: 'PREPARING' },
+              { readonly name: 'READY'; readonly value: 'READY' },
               { readonly name: 'SHIPPED'; readonly value: 'SHIPPED' },
               { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
               { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            ];
+          };
+          readonly ReductionType: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PERCENTAGE'; readonly value: 'PERCENTAGE' },
+              { readonly name: 'FIXED'; readonly value: 'FIXED' },
             ];
           };
           readonly UserRole: {
@@ -1512,11 +1663,16 @@ type ContractBase = Omit<
         };
         readonly enumMemberTypes?: {
           readonly OrderStatus: readonly [
-            { readonly name: 'PENDING'; readonly value: 'PENDING' },
             { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
+            { readonly name: 'PREPARING'; readonly value: 'PREPARING' },
+            { readonly name: 'READY'; readonly value: 'READY' },
             { readonly name: 'SHIPPED'; readonly value: 'SHIPPED' },
             { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
             { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+          ];
+          readonly ReductionType: readonly [
+            { readonly name: 'PERCENTAGE'; readonly value: 'PERCENTAGE' },
+            { readonly name: 'FIXED'; readonly value: 'FIXED' },
           ];
           readonly UserRole: readonly [
             { readonly name: 'ADMIN'; readonly value: 'ADMIN' },

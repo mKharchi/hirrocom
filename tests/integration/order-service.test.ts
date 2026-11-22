@@ -1,0 +1,675 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { hashPassword } from "@/lib/auth/password";
+import {
+  cancelOrder,
+  claimOrder,
+  createOrder,
+  getOrderById,
+  listOrders,
+  listOrdersForExport,
+  markOrderReady,
+  shipAllReadyOrders,
+  shipOrder,
+} from "@/lib/orders/service";
+import type { OrderStatus, SafeOrder } from "@/lib/orders/types";
+import { db } from "@/prisma/db";
+
+const PASSWORD = "un-mot-de-passe-solide";
+let passwordHash: string;
+
+async function cleanDatabase() {
+  await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
+  await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
+  await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
+  await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
+  await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
+}
+
+async function createUser(role: "ADMIN" | "COMMERCIAL", username: string, name: string) {
+  return db.orm.public.User.create({
+    name,
+    username,
+    passwordHash,
+    role,
+  });
+}
+
+async function createProduct(
+  id: number,
+  name: string,
+  price: string,
+  isAvailable = true,
+  createdById?: number
+) {
+  return db.orm.public.Product.create({
+    id,
+    name,
+    price,
+    isAvailable,
+    createdById,
+  });
+}
+
+async function placeOrder(
+  commercialId: number,
+  items: { productId: number; quantity: number }[],
+  overrides: Partial<{
+    customerName: string;
+    customerPhone: string;
+    wilaya: string;
+    commune: string;
+    reductionType: "PERCENTAGE" | "FIXED" | null;
+    reductionValue: number | null;
+  }> = {}
+): Promise<SafeOrder> {
+  const result = await createOrder(
+    {
+      items,
+      customerName: overrides.customerName ?? "Amine Bensalem",
+      customerPhone: overrides.customerPhone ?? "0550 12 34 56",
+      wilaya: overrides.wilaya ?? "Alger",
+      commune: overrides.commune ?? "Bab Ezzouar",
+      reductionType: overrides.reductionType,
+      reductionValue: overrides.reductionValue,
+    },
+    commercialId
+  );
+  if (!result.ok) throw new Error(`Order creation failed: ${result.reason}`);
+  return result.order;
+}
+
+async function setStatus(id: number, status: OrderStatus, preparedById?: number | null) {
+  await db.orm.public.Order.where({ id }).update({
+    status,
+    ...(preparedById === undefined ? {} : { preparedById }),
+  });
+}
+
+async function setCreatedAt(id: number, isoDate: string) {
+  await db.orm.public.Order.where({ id }).update({ createdAt: new Date(isoDate) });
+}
+
+beforeAll(async () => {
+  passwordHash = await hashPassword(PASSWORD);
+});
+
+beforeEach(cleanDatabase);
+
+describe("order creation snapshots and totals", () => {
+  it("snapshots product name and unit price and computes the total server-side", async () => {
+    const admin = await createUser("ADMIN", "admin", "Administrateur");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1001, "Café Arabica 250g", "600.00", true, admin.id);
+    await createProduct(1002, "Thé Vert 100g", "550.50", true, admin.id);
+
+    const order = await placeOrder(commercial.id, [
+      { productId: 1001, quantity: 2 },
+      { productId: 1002, quantity: 3 },
+    ]);
+
+    expect(order.status).toBe("CONFIRMED");
+    expect(order.commercialId).toBe(commercial.id);
+    expect(order.preparedById).toBeNull();
+    expect(order.totalAmount).toBe("2851.50");
+    expect(order.items).toHaveLength(2);
+
+    const lines = [...order.items].sort((a, b) => a.productId - b.productId);
+    expect(lines).toEqual([
+      {
+        id: expect.any(Number),
+        productId: 1001,
+        productName: "Café Arabica 250g",
+        quantity: 2,
+        unitPrice: "600.00",
+      },
+      {
+        id: expect.any(Number),
+        productId: 1002,
+        productName: "Thé Vert 100g",
+        quantity: 3,
+        unitPrice: "550.50",
+      },
+    ]);
+
+    // Renaming or repricing the catalog product must not rewrite history.
+    await db.orm.public.Product.where({ id: 1001 }).update({
+      name: "Café Arabica 500g",
+      price: "999.00",
+    });
+
+    const reloaded = await getOrderById(order.id);
+    expect(reloaded?.totalAmount).toBe("2851.50");
+    expect(
+      reloaded?.items.find((item) => item.productId === 1001)
+    ).toMatchObject({
+      productName: "Café Arabica 250g",
+      unitPrice: "600.00",
+      quantity: 2,
+    });
+  });
+
+  it("applies a percentage reduction (e.g. 20% / multiplying by 0.8)", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit A", "1000.00");
+
+    const order = await placeOrder(
+      commercial.id,
+      [{ productId: 1, quantity: 1 }],
+      { reductionType: "PERCENTAGE", reductionValue: 20 }
+    );
+
+    expect(order.subtotalAmount).toBe("1000.00");
+    expect(order.reductionType).toBe("PERCENTAGE");
+    expect(order.reductionValue).toBe("20.00");
+    expect(order.reductionAmount).toBe("200.00");
+    expect(order.totalAmount).toBe("800.00");
+  });
+
+  it("applies a fixed amount reduction", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit A", "1000.00");
+
+    const order = await placeOrder(
+      commercial.id,
+      [{ productId: 1, quantity: 1 }],
+      { reductionType: "FIXED", reductionValue: 300 }
+    );
+
+    expect(order.subtotalAmount).toBe("1000.00");
+    expect(order.reductionType).toBe("FIXED");
+    expect(order.reductionValue).toBe("300.00");
+    expect(order.reductionAmount).toBe("300.00");
+    expect(order.totalAmount).toBe("700.00");
+  });
+
+  it("ignores client-supplied prices and totals because they are not part of the schema", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [
+      // Extra fields simulate a malicious client payload; zod strips them.
+      { productId: 1, quantity: 2, unitPrice: "0.01", total: 0 } as never,
+    ]);
+
+    expect(order.totalAmount).toBe("200.00");
+    expect(order.items[0]).toMatchObject({ unitPrice: "100.00", quantity: 2 });
+  });
+
+  it("rejects unavailable or missing products without creating a partial order", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit disponible", "100.00", true);
+    await createProduct(2, "Produit indisponible", "200.00", false);
+
+    const result = await createOrder(
+      {
+        items: [
+          { productId: 1, quantity: 1 },
+          { productId: 2, quantity: 1 },
+          { productId: 999, quantity: 1 },
+        ],
+        customerName: "Amine Bensalem",
+        customerPhone: "0550 12 34 56",
+        wilaya: "Alger",
+        commune: "Bab Ezzouar",
+      },
+      commercial.id
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "unavailable_products",
+      productIds: [2, 999],
+    });
+    expect(await db.orm.public.Order.where((order) => order.id.gt(0)).all()).toHaveLength(0);
+    expect(
+      await db.orm.public.OrderItem.where((item) => item.id.gt(0)).all()
+    ).toHaveLength(0);
+  });
+
+  it("rejects duplicate product lines before writing anything", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit A", "100.00");
+
+    await expect(
+      createOrder(
+        {
+          items: [
+            { productId: 1, quantity: 1 },
+            { productId: 1, quantity: 2 },
+          ],
+          customerName: "Amine Bensalem",
+          customerPhone: "0550 12 34 56",
+          wilaya: "Alger",
+          commune: "Bab Ezzouar",
+        },
+        commercial.id
+      )
+    ).rejects.toThrow(/ne peut apparaître qu'une seule fois/);
+
+    expect(await db.orm.public.Order.where((order) => order.id.gt(0)).all()).toHaveLength(0);
+  });
+});
+
+describe("order listing, scoping and filters", () => {
+  it("scopes commercial listings while admin-style unfiltered listing sees all", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "Commercial A");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "Commercial B");
+    await createProduct(1, "Produit A", "100.00");
+
+    const orderA = await placeOrder(
+      commercialA.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Client Alpha", customerPhone: "0550 00 00 01", wilaya: "Alger" }
+    );
+    const orderB = await placeOrder(
+      commercialB.id,
+      [{ productId: 1, quantity: 2 }],
+      { customerName: "Client Beta", customerPhone: "0550 00 00 02", wilaya: "Oran" }
+    );
+
+    const ownA = await listOrders({ commercialId: commercialA.id });
+    expect(ownA.data.map((order: SafeOrder) => order.id)).toEqual([orderA.id]);
+
+    const ownB = await listOrders({ commercialId: commercialB.id });
+    expect(ownB.data.map((order: SafeOrder) => order.id)).toEqual([orderB.id]);
+
+    const all = await listOrders();
+    expect(all.data.map((order: SafeOrder) => order.id).sort()).toEqual([orderA.id, orderB.id].sort());
+  });
+
+  it("filters by status, search term, wilaya and combined criteria", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "Commercial A");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "Commercial B");
+    await createProduct(1, "Produit A", "100.00");
+
+    await placeOrder(
+      commercialA.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Amine Bensalem", customerPhone: "0550 11 22 33", wilaya: "Alger" }
+    );
+    const readyOran = await placeOrder(
+      commercialB.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Sofia Haddad", customerPhone: "0661 44 55 66", wilaya: "Oran" }
+    );
+    const confirmedOran = await placeOrder(
+      commercialA.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Sofia Mansouri", customerPhone: "0770 77 88 99", wilaya: "Oran" }
+    );
+    await setStatus(readyOran.id, "READY");
+
+    expect((await listOrders({ status: "READY" })).data.map((o: SafeOrder) => o.id)).toEqual([
+      readyOran.id,
+    ]);
+
+    expect(
+      (await listOrders({ search: "sofia" })).data.map((o: SafeOrder) => o.id).sort()
+    ).toEqual([readyOran.id, confirmedOran.id].sort());
+
+    expect(
+      (await listOrders({ search: "0661" })).data.map((o: SafeOrder) => o.id)
+    ).toEqual([readyOran.id]);
+
+    expect(
+      (await listOrders({ wilaya: "ora" })).data.map((o: SafeOrder) => o.id).sort()
+    ).toEqual([readyOran.id, confirmedOran.id].sort());
+
+    expect(
+      (
+        await listOrders({
+          commercialId: commercialA.id,
+          status: "CONFIRMED",
+          wilaya: "Oran",
+          search: "mansouri",
+        })
+      ).data.map((o: SafeOrder) => o.id)
+    ).toEqual([confirmedOran.id]);
+  });
+
+  it("filters by inclusive created-at date range", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const oldOrder = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    const recentOrder = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setCreatedAt(oldOrder.id, "2026-10-01T12:00:00.000Z");
+    await setCreatedAt(recentOrder.id, "2026-11-15T12:00:00.000Z");
+
+    expect(
+      (await listOrders({ from: "2026-11-01", to: "2026-11-30" })).data.map((o: SafeOrder) => o.id)
+    ).toEqual([recentOrder.id]);
+
+    expect(
+      (await listOrders({ from: "2026-10-01", to: "2026-10-31" })).data.map((o: SafeOrder) => o.id)
+    ).toEqual([oldOrder.id]);
+
+    expect(
+      (await listOrders({ from: "2026-09-01", to: "2026-12-31" })).data.map((o: SafeOrder) => o.id).sort()
+    ).toEqual([oldOrder.id, recentOrder.id].sort());
+  });
+
+  it("caps page size and exposes a cursor for the next page", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const first = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    const second = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    const third = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setCreatedAt(first.id, "2026-11-01T10:00:00.000Z");
+    await setCreatedAt(second.id, "2026-11-02T10:00:00.000Z");
+    await setCreatedAt(third.id, "2026-11-03T10:00:00.000Z");
+
+    const page = await listOrders({ limit: 2 });
+    expect(page.data.map((o: SafeOrder) => o.id)).toEqual([third.id, second.id]);
+    expect(page.nextCursor).toBe(second.id);
+  });
+});
+
+describe("claiming and readiness", () => {
+  it("lets a commercial claim a CONFIRMED order and records the preparer", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Karim");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+
+    const claimed = await claimOrder(order.id, commercial.id);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    expect(claimed.order.status).toBe("PREPARING");
+    expect(claimed.order.preparedById).toBe(commercial.id);
+    expect(claimed.order.preparedBy).toMatchObject({ id: commercial.id, name: "Karim" });
+  });
+
+  it("returns a conflict when a second commercial claims the same order", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "Karim");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "Nadia");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercialA.id, [{ productId: 1, quantity: 1 }]);
+
+    expect((await claimOrder(order.id, commercialA.id)).ok).toBe(true);
+    expect(await claimOrder(order.id, commercialB.id)).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+
+    const reloaded = await getOrderById(order.id);
+    expect(reloaded?.preparedById).toBe(commercialA.id);
+    expect(reloaded?.status).toBe("PREPARING");
+  });
+
+  it("allows exactly one winner in a simultaneous claim race", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "Karim");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "Nadia");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercialA.id, [{ productId: 1, quantity: 1 }]);
+
+    const results = await Promise.all([
+      claimOrder(order.id, commercialA.id),
+      claimOrder(order.id, commercialB.id),
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok && result.reason === "conflict")).toHaveLength(1);
+
+    const reloaded = await getOrderById(order.id);
+    expect(reloaded?.status).toBe("PREPARING");
+    expect([commercialA.id, commercialB.id]).toContain(reloaded?.preparedById);
+  });
+
+  it("returns not_found for an unknown order and conflict for a non-CONFIRMED order", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Karim");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+
+    expect(await claimOrder(999999, commercial.id)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+
+    await setStatus(order.id, "CANCELLED");
+    expect(await claimOrder(order.id, commercial.id)).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+  });
+
+  it("only lets the preparer mark the order ready", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "Karim");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "Nadia");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercialA.id, [{ productId: 1, quantity: 1 }]);
+
+    await claimOrder(order.id, commercialA.id);
+
+    expect(await markOrderReady(order.id, commercialB.id)).toEqual({
+      ok: false,
+      reason: "forbidden",
+    });
+    expect((await getOrderById(order.id))?.status).toBe("PREPARING");
+
+    const ready = await markOrderReady(order.id, commercialA.id);
+    expect(ready.ok).toBe(true);
+    if (!ready.ok) return;
+    expect(ready.order.status).toBe("READY");
+    expect(ready.order.preparedById).toBe(commercialA.id);
+
+    expect(await markOrderReady(order.id, commercialA.id)).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+  });
+
+  it("returns not_found when marking an unknown order ready", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Karim");
+    expect(await markOrderReady(999999, commercial.id)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+});
+
+describe("cancellation permissions", () => {
+  it("lets the owning commercial cancel a CONFIRMED order", async () => {
+    const owner = await createUser("COMMERCIAL", "owner", "Owner");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(owner.id, [{ productId: 1, quantity: 1 }]);
+
+    const result = await cancelOrder(order.id, { id: owner.id, role: "COMMERCIAL" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.order.status).toBe("CANCELLED");
+  });
+
+  it("forbids another commercial from cancelling the order", async () => {
+    const owner = await createUser("COMMERCIAL", "owner", "Owner");
+    const other = await createUser("COMMERCIAL", "other", "Other");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(owner.id, [{ productId: 1, quantity: 1 }]);
+
+    expect(await cancelOrder(order.id, { id: other.id, role: "COMMERCIAL" })).toEqual({
+      ok: false,
+      reason: "forbidden",
+    });
+    expect((await getOrderById(order.id))?.status).toBe("CONFIRMED");
+  });
+
+  it("forbids the owning commercial from cancelling once preparation started", async () => {
+    const owner = await createUser("COMMERCIAL", "owner", "Owner");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(owner.id, [{ productId: 1, quantity: 1 }]);
+    await claimOrder(order.id, owner.id);
+
+    expect(await cancelOrder(order.id, { id: owner.id, role: "COMMERCIAL" })).toEqual({
+      ok: false,
+      reason: "forbidden",
+    });
+    expect((await getOrderById(order.id))?.status).toBe("PREPARING");
+  });
+
+  it("lets an admin cancel CONFIRMED, PREPARING and READY orders", async () => {
+    const admin = await createUser("ADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    for (const status of ["CONFIRMED", "PREPARING", "READY"] as const) {
+      const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+      if (status === "PREPARING" || status === "READY") {
+        await claimOrder(order.id, commercial.id);
+      }
+      if (status === "READY") {
+        await markOrderReady(order.id, commercial.id);
+      }
+
+      const result = await cancelOrder(order.id, { id: admin.id, role: "ADMIN" });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.order.status).toBe("CANCELLED");
+    }
+  });
+
+  it("refuses to cancel an already shipped or cancelled order", async () => {
+    const admin = await createUser("ADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+
+    expect((await cancelOrder(order.id, { id: admin.id, role: "ADMIN" })).ok).toBe(true);
+    expect(await cancelOrder(order.id, { id: admin.id, role: "ADMIN" })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+
+    const shipped = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(shipped.id, "SHIPPED");
+    expect(await cancelOrder(shipped.id, { id: admin.id, role: "ADMIN" })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+  });
+
+  it("returns not_found for an unknown order", async () => {
+    const admin = await createUser("ADMIN", "admin", "Admin");
+    expect(await cancelOrder(999999, { id: admin.id, role: "ADMIN" })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+  });
+});
+
+describe("shipment handoff", () => {
+  it("ships a READY order individually and rejects any other status", async () => {
+    await createUser("ADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const confirmed = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    expect(await shipOrder(confirmed.id)).toEqual({ ok: false, reason: "conflict" });
+
+    const ready = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(ready.id, "READY", commercial.id);
+
+    const result = await shipOrder(ready.id);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.order.status).toBe("SHIPPED");
+
+    expect(await shipOrder(999999)).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("bulk-ships every READY order and nothing else", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "A");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "B");
+    await createProduct(1, "Produit A", "100.00");
+
+    const readyOne = await placeOrder(commercialA.id, [{ productId: 1, quantity: 1 }]);
+    const readyTwo = await placeOrder(commercialB.id, [{ productId: 1, quantity: 1 }]);
+    const confirmed = await placeOrder(commercialA.id, [{ productId: 1, quantity: 1 }]);
+    const cancelled = await placeOrder(commercialB.id, [{ productId: 1, quantity: 1 }]);
+
+    await setStatus(readyOne.id, "READY", commercialA.id);
+    await setStatus(readyTwo.id, "READY", commercialB.id);
+    await setStatus(cancelled.id, "CANCELLED");
+
+    const result = await shipAllReadyOrders();
+    expect(result.count).toBe(2);
+    expect(result.shippedIds.sort()).toEqual([readyOne.id, readyTwo.id].sort());
+
+    expect((await getOrderById(readyOne.id))?.status).toBe("SHIPPED");
+    expect((await getOrderById(readyTwo.id))?.status).toBe("SHIPPED");
+    expect((await getOrderById(confirmed.id))?.status).toBe("CONFIRMED");
+    expect((await getOrderById(cancelled.id))?.status).toBe("CANCELLED");
+
+    expect(await shipAllReadyOrders()).toEqual({ shippedIds: [], count: 0 });
+  });
+});
+
+describe("export filter logic", () => {
+  it("returns exactly the same filtered set as the list endpoint", async () => {
+    const commercialA = await createUser("COMMERCIAL", "commercial-a", "A");
+    const commercialB = await createUser("COMMERCIAL", "commercial-b", "B");
+    await createProduct(1, "Produit A", "100.00");
+
+    const algerConfirmed = await placeOrder(
+      commercialA.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Amine Bensalem", customerPhone: "0550 11 22 33", wilaya: "Alger" }
+    );
+    const oranReady = await placeOrder(
+      commercialB.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Sofia Haddad", customerPhone: "0661 44 55 66", wilaya: "Oran" }
+    );
+    const oranCancelled = await placeOrder(
+      commercialB.id,
+      [{ productId: 1, quantity: 1 }],
+      { customerName: "Nabil Toumi", customerPhone: "0770 77 88 99", wilaya: "Oran" }
+    );
+    await setStatus(oranReady.id, "READY");
+    await setStatus(oranCancelled.id, "CANCELLED");
+    await setCreatedAt(algerConfirmed.id, "2026-11-01T09:00:00.000Z");
+    await setCreatedAt(oranReady.id, "2026-11-10T09:00:00.000Z");
+    await setCreatedAt(oranCancelled.id, "2026-11-20T09:00:00.000Z");
+
+    const filtersList = [
+      {},
+      { status: "READY" as const },
+      { commercialId: commercialB.id },
+      { wilaya: "oran" },
+      { search: "sofia" },
+      { search: "0550" },
+      { from: "2026-11-05", to: "2026-11-15" },
+      { commercialId: commercialB.id, status: "CANCELLED" as const, wilaya: "Oran" },
+    ];
+
+    for (const filters of filtersList) {
+      const list = await listOrders({ ...filters, limit: 100 });
+      const exported = await listOrdersForExport(filters);
+      expect(exported.map((order: SafeOrder) => order.id)).toEqual(list.data.map((order: SafeOrder) => order.id));
+    }
+  });
+
+  it("serializes full order details needed by the spreadsheet", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
+    await createProduct(1, "Produit A", "600.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+
+    const [exported] = await listOrdersForExport({ commercialId: commercial.id });
+    expect(exported).toMatchObject({
+      id: order.id,
+      customerName: "Amine Bensalem",
+      customerPhone: "0550 12 34 56",
+      wilaya: "Alger",
+      commune: "Bab Ezzouar",
+      totalAmount: "1200.00",
+      status: "CONFIRMED",
+    });
+    expect(exported.commercial).toMatchObject({ id: commercial.id, name: "Yasmine Kaci" });
+    expect(exported.items).toHaveLength(1);
+    expect(exported.items[0]).toMatchObject({
+      productName: "Produit A",
+      quantity: 2,
+      unitPrice: "600.00",
+    });
+  });
+});

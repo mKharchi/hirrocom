@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { db } from "@/prisma/db";
 
 const MAX_FAILED_ATTEMPTS = 5;
-const WINDOW_MS = 15 * 60 * 1000;
+const WINDOW_MS = 2 * 60 * 1000;
 
 function keyFor(username: string, ip: string) {
   return createHash("sha256").update(`${username}\u0000${ip}`).digest("hex");

@@ -9,8 +9,8 @@
     "lint": "eslint",
     "contract:emit": "prisma contract emit",
     "seed:admin": "tsx scripts/seed-admin.ts",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vitest run --no-api",
+    "test:watch": "vitest --no-api",
     "test:integration": "tsx scripts/run-with-test-db.ts --migrate npx vitest run --config vitest.integration.config.ts",
     "test:e2e": "tsx scripts/run-with-test-db.ts --migrate npx playwright test"
   },
@@ -19,10 +19,12 @@
     "argon2": "^0.45.2",
     "cloudinary": "^2.11.0",
     "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
     "next": "16.4.5",
     "next-cloudinary": "^7.1.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "temporal-polyfill": "^1.0.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,6 +40,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
+    "vite": "^7.0.0",
     "vitest": "^5.1.1"
   }
 }

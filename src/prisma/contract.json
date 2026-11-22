@@ -37,12 +37,16 @@
             "codecId": "pg/text@1",
             "members": [
               {
-                "name": "PENDING",
-                "value": "PENDING"
-              },
-              {
                 "name": "CONFIRMED",
                 "value": "CONFIRMED"
+              },
+              {
+                "name": "PREPARING",
+                "value": "PREPARING"
+              },
+              {
+                "name": "READY",
+                "value": "READY"
               },
               {
                 "name": "SHIPPED",
@@ -55,6 +59,19 @@
               {
                 "name": "CANCELLED",
                 "value": "CANCELLED"
+              }
+            ]
+          },
+          "ReductionType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PERCENTAGE",
+                "value": "PERCENTAGE"
+              },
+              {
+                "name": "FIXED",
+                "value": "FIXED"
               }
             ]
           },
@@ -203,6 +220,48 @@
                   "kind": "scalar"
                 }
               },
+              "preparedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "reductionAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "reductionType": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ReductionType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "reductionValue": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
               "status": {
                 "nullable": false,
                 "type": {
@@ -214,6 +273,17 @@
                   "entityName": "OrderStatus",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "subtotalAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
                 }
               },
               "totalAmount": {
@@ -276,6 +346,22 @@
                   "model": "OrderItem",
                   "namespace": "public"
                 }
+              },
+              "preparedBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "preparedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -298,8 +384,23 @@
                 "id": {
                   "column": "id"
                 },
+                "preparedById": {
+                  "column": "preparedById"
+                },
+                "reductionAmount": {
+                  "column": "reductionAmount"
+                },
+                "reductionType": {
+                  "column": "reductionType"
+                },
+                "reductionValue": {
+                  "column": "reductionValue"
+                },
                 "status": {
                   "column": "status"
+                },
+                "subtotalAmount": {
+                  "column": "subtotalAmount"
                 },
                 "totalAmount": {
                   "column": "totalAmount"
@@ -345,6 +446,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "productName": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -424,6 +532,9 @@
                 },
                 "productId": {
                   "column": "productId"
+                },
+                "productName": {
+                  "column": "productName"
                 },
                 "quantity": {
                   "column": "quantity"
@@ -785,6 +896,21 @@
                   "namespace": "public"
                 }
               },
+              "ordersPrepared": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "preparedById"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
               "productsCreated": {
                 "cardinality": "1:N",
                 "on": {
@@ -936,8 +1062,13 @@
             "Order": {
               "checks": [
                 {
-                  "expression": "\"status\" IN ('PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "Order_status_check_48211910",
+                  "expression": "\"reductionType\" IN ('PERCENTAGE', 'FIXED')",
+                  "name": "Order_reductionType_check_e5ba5667",
+                  "prefix": "Order_reductionType_check"
+                },
+                {
+                  "expression": "\"status\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "Order_status_check_3bd570c9",
                   "prefix": "Order_status_check"
                 }
               ],
@@ -983,12 +1114,46 @@
                   },
                   "nullable": false
                 },
+                "preparedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "reductionAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "reductionType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ReductionType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "reductionValue": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
                 "status": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
-                    "value": "PENDING"
+                    "value": "CONFIRMED"
                   },
                   "nullable": false,
                   "valueSet": {
@@ -996,6 +1161,15 @@
                     "entityName": "OrderStatus",
                     "namespaceId": "public",
                     "plane": "storage"
+                  }
+                },
+                "subtotalAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
                   }
                 },
                 "totalAmount": {
@@ -1040,6 +1214,25 @@
                     "namespaceId": "public",
                     "tableName": "User"
                   }
+                },
+                {
+                  "index": {
+                    "name": "Order_preparedById_idx_1dcf84f2"
+                  },
+                  "source": {
+                    "columns": [
+                      "preparedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
                 }
               ],
               "indexes": [
@@ -1049,6 +1242,14 @@
                   ],
                   "name": "Order_commercialId_idx_6772122e",
                   "prefix": "Order_commercialId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "preparedById"
+                  ],
+                  "name": "Order_preparedById_idx_1dcf84f2",
+                  "prefix": "Order_preparedById_idx",
                   "unique": false
                 }
               ],
@@ -1090,6 +1291,11 @@
                 "productId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "productName": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "quantity": {
@@ -1517,11 +1723,19 @@
             "OrderStatus": {
               "kind": "valueSet",
               "values": [
-                "PENDING",
                 "CONFIRMED",
+                "PREPARING",
+                "READY",
                 "SHIPPED",
                 "DELIVERED",
                 "CANCELLED"
+              ]
+            },
+            "ReductionType": {
+              "kind": "valueSet",
+              "values": [
+                "PERCENTAGE",
+                "FIXED"
               ]
             },
             "UserRole": {
@@ -1537,7 +1751,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ee25302f1d5b868659a21d17121c5791ab037cd6cf170650f2901024fd2af1ad"
+    "storageHash": "fd2806150fbe1b1222bc18255b665b910ba7682e0ebc9c7ab44b9ae385870d38"
   },
   "execution": {
     "executionHash": "9d8b1b1f186cb5154fee774949ce2109635203177700c2232af8992616864737",

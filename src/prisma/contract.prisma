@@ -6,11 +6,17 @@ enum UserRole {
 }
 
 enum OrderStatus {
-  PENDING
   CONFIRMED
+  PREPARING
+  READY
   SHIPPED
   DELIVERED
   CANCELLED
+}
+
+enum ReductionType {
+  PERCENTAGE
+  FIXED
 }
 
 model User {
@@ -24,6 +30,7 @@ model User {
   usersCreated    User[]    @relation("UserCreator")
   productsCreated Product[] @relation("ProductCreator")
   orders          Order[]   @relation("CommercialOrders")
+  ordersPrepared  Order[]   @relation("OrderPreparer")
   sessions        Session[] @relation("UserSessions")
   createdAt       DateTime  @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
@@ -66,27 +73,34 @@ model Order {
   id            Int         @id @default(autoincrement())
   commercialId  Int
   commercial    User        @relation("CommercialOrders", fields: [commercialId], references: [id])
+  preparedById  Int?
+  preparedBy    User?       @relation("OrderPreparer", fields: [preparedById], references: [id])
   customerName  String
   customerPhone String
-  wilaya        String
-  commune       String
-  totalAmount   NumericString(10, 2)
-  status        OrderStatus @default(PENDING)
+  wilaya          String
+  commune         String
+  subtotalAmount  NumericString(10, 2)
+  reductionType   ReductionType?
+  reductionValue  NumericString(10, 2)?
+  reductionAmount NumericString(10, 2)
+  totalAmount     NumericString(10, 2)
+  status          OrderStatus @default(CONFIRMED)
   items         OrderItem[]
   createdAt     DateTime    @default(now()) @onCreate(now())
   updatedAt     temporal.UpdatedAt
 }
 
 model OrderItem {
-  id        Int      @id @default(autoincrement())
-  orderId   Int
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId Int
-  product   Product  @relation(fields: [productId], references: [id])
-  quantity  Int
-  unitPrice NumericString(10, 2)
-  createdAt DateTime @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   Int
+  product     Product  @relation(fields: [productId], references: [id])
+  productName String
+  quantity    Int
+  unitPrice   NumericString(10, 2)
+  createdAt   DateTime @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
 
   @@unique([orderId, productId])
 }

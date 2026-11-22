@@ -9,6 +9,7 @@ export function AdminNav() {
   const links = [
     { href: "/admin/utilisateurs", label: "Utilisateurs" },
     { href: "/admin/produits", label: "Catalogue Produits" },
+    { href: "/admin/commandes", label: "Commandes" },
   ];
 
   return (

@@ -3,6 +3,7 @@ import { LogoutButton } from "@/app/components/logout-button";
 import { getCurrentUser } from "@/lib/auth/service";
 import { listProducts } from "@/lib/products/service";
 import { CommercialCatalog } from "./commercial-catalog";
+import { CommercialNav } from "./components/commercial-nav";
 
 export default async function CommercialPage() {
   const user = await getCurrentUser();
@@ -21,12 +22,21 @@ export default async function CommercialPage() {
         <LogoutButton />
       </header>
 
+      <CommercialNav />
+
       <section className="notice">
-        <h2>Gestion des commandes</h2>
-        <p>La création et le suivi des commandes seront disponibles dans la prochaine itération.</p>
+        <h2>Comment passer une commande</h2>
+        <p>
+          Ajoutez les produits disponibles au panier, vérifiez les quantités, puis
+          renseignez les informations du client pour enregistrer la commande.
+          Retrouvez ensuite vos commandes et la file d&apos;attente de préparation
+          dans « Mes commandes ».
+        </p>
       </section>
 
-      <CommercialCatalog initialProducts={products.data} />
+      <div style={{ marginTop: "1.5rem" }}>
+        <CommercialCatalog initialProducts={products.data} />
+      </div>
     </main>
   );
 }

@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "migrations/**",
     "src/prisma/contract.d.ts",
+    "jiti/**",
   ]),
 ]);
 
