@@ -163,7 +163,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             : "Renseignez les détails du nouveau produit avec son identifiant existant."}
         </p>
 
-        <form className="stack" onSubmit={handleSubmit}>
+        <form className="stack product-form" onSubmit={handleSubmit}>
           <label>
             Identifiant du produit (ID)
             <input
@@ -292,7 +292,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             </p>
           ) : null}
 
-          <div style={{ display: "flex", gap: "0.8rem", marginTop: "0.5rem" }}>
+          <div className="product-form-actions" style={{ marginTop: "0.5rem" }}>
             <button type="submit" disabled={pending}>
               {pending
                 ? "Enregistrement…"
@@ -340,71 +340,143 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           </div>
         </div>
 
-        <div className="table-wrap" style={{ marginTop: "1rem" }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>ID</th>
-                <th>Nom</th>
-                <th>Prix unitaire</th>
-                <th>Statut</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredProducts.length === 0 ? (
+        <div className="responsive-table-container" style={{ marginTop: "1rem" }}>
+          {/* Table view (for screens wide enough to display all columns) */}
+          <div className="table-desktop-view table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
-                    Aucun produit trouvé.
-                  </td>
+                  <th>Photo</th>
+                  <th>ID</th>
+                  <th>Nom</th>
+                  <th>Prix unitaire</th>
+                  <th>Statut</th>
+                  <th>Actions</th>
                 </tr>
-              ) : (
-                filteredProducts.map((p) => (
-                  <tr key={p.id}>
-                    <td>
+              </thead>
+              <tbody>
+                {filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
+                      Aucun produit trouvé.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        {p.pictureUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img src={p.pictureUrl} alt={`Photo de ${p.name}`} className="product-thumb" />
+                        ) : (
+                          <div className="product-thumb-placeholder" title="Pas d'image">
+                            📦
+                          </div>
+                        )}
+                      </td>
+                      <td><strong>#{p.id}</strong></td>
+                      <td>{p.name}</td>
+                      <td>{Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA</td>
+                      <td>
+                        <span className={p.isAvailable ? "badge badge-success" : "badge badge-muted"}>
+                          {p.isAvailable ? "Disponible" : "Indisponible"}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                          <button
+                            type="button"
+                            className="button-secondary"
+                            style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                            onClick={() => startEditing(p)}
+                          >
+                            Modifier
+                          </button>
+                          <button
+                            type="button"
+                            className="button-secondary"
+                            style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                            onClick={() => toggleAvailability(p)}
+                          >
+                            {p.isAvailable ? "Désactiver" : "Activer"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Cards view (stacked one below the other with internal grid, when screen/container is smaller) */}
+          <div className="table-cards-view">
+            {filteredProducts.length === 0 ? (
+              <div className="table-cards-empty">
+                Aucun produit trouvé.
+              </div>
+            ) : (
+              filteredProducts.map((p) => (
+                <article key={p.id} className="table-card">
+                  <div className="table-card-header">
+                    <div className="table-card-media-group">
                       {p.pictureUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={p.pictureUrl} alt={`Photo de ${p.name}`} className="product-thumb" />
+                        <img src={p.pictureUrl} alt={`Photo de ${p.name}`} className="table-card-thumb" />
                       ) : (
-                        <div className="product-thumb-placeholder" title="Pas d'image">
+                        <div className="table-card-thumb-placeholder" title="Pas d'image">
                           📦
                         </div>
                       )}
-                    </td>
-                    <td><strong>#{p.id}</strong></td>
-                    <td>{p.name}</td>
-                    <td>{Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA</td>
-                    <td>
-                      <span className={p.isAvailable ? "badge badge-success" : "badge badge-muted"}>
+                      <div className="table-card-title-group">
+                        <span className="table-card-id">#{p.id}</span>
+                        <h3 className="table-card-title">{p.name}</h3>
+                      </div>
+                    </div>
+                    <span className={p.isAvailable ? "badge badge-success" : "badge badge-muted"}>
+                      {p.isAvailable ? "Disponible" : "Indisponible"}
+                    </span>
+                  </div>
+
+                  <div className="table-card-grid">
+                    <div className="table-card-field">
+                      <span className="table-card-label">Identifiant</span>
+                      <span className="table-card-value">#{p.id}</span>
+                    </div>
+                    <div className="table-card-field">
+                      <span className="table-card-label">Prix unitaire</span>
+                      <span className="table-card-value table-card-price">
+                        {Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA
+                      </span>
+                    </div>
+                    <div className="table-card-field">
+                      <span className="table-card-label">Statut</span>
+                      <span className="table-card-value">
                         {p.isAvailable ? "Disponible" : "Indisponible"}
                       </span>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: "0.4rem" }}>
-                        <button
-                          type="button"
-                          className="button-secondary"
-                          style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
-                          onClick={() => startEditing(p)}
-                        >
-                          Modifier
-                        </button>
-                        <button
-                          type="button"
-                          className="button-secondary"
-                          style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
-                          onClick={() => toggleAvailability(p)}
-                        >
-                          {p.isAvailable ? "Désactiver" : "Activer"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </div>
+                  </div>
+
+                  <div className="table-card-actions">
+                    <button
+                      type="button"
+                      className="button-secondary table-card-btn"
+                      onClick={() => startEditing(p)}
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      type="button"
+                      className="button-secondary table-card-btn"
+                      onClick={() => toggleAvailability(p)}
+                    >
+                      {p.isAvailable ? "Désactiver" : "Activer"}
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
         </div>
       </section>
     </div>

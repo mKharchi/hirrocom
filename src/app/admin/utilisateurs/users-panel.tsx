@@ -32,7 +32,7 @@ export function UsersPanel({ initialUsers }: { initialUsers: SafeUser[] }) {
 
   return (
     <div className="admin-grid">
-      <section className="card">
+      <section className="card user-create-card">
         <h2>Créer un commercial</h2>
         <p className="muted">Un commercial peut se connecter et créer des commandes lors de la prochaine itération.</p>
         <form className="stack" onSubmit={createUser}>
@@ -44,8 +44,73 @@ export function UsersPanel({ initialUsers }: { initialUsers: SafeUser[] }) {
         </form>
       </section>
       <section className="card">
-        <h2>Comptes existants</h2>
-        <div className="table-wrap"><table><thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th></tr></thead><tbody>{initialUsers.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.username}</td><td>{item.role === "ADMIN" ? "Administrateur" : "Commercial"}</td></tr>)}</tbody></table></div>
+        <h2>Comptes existants ({initialUsers.length})</h2>
+        <div className="responsive-table-container">
+          <div className="table-desktop-view table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Identifiant</th>
+                  <th>Rôle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {initialUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
+                      Aucun utilisateur trouvé.
+                    </td>
+                  </tr>
+                ) : (
+                  initialUsers.map((item) => (
+                    <tr key={item.id}>
+                      <td><strong>{item.name}</strong></td>
+                      <td><code>{item.username}</code></td>
+                      <td>
+                        <span className={item.role === "ADMIN" ? "badge badge-info" : "badge badge-muted"}>
+                          {item.role === "ADMIN" ? "Administrateur" : "Commercial"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="table-cards-view">
+            {initialUsers.length === 0 ? (
+              <div className="table-cards-empty">Aucun utilisateur trouvé.</div>
+            ) : (
+              initialUsers.map((item) => (
+                <article key={item.id} className="table-card">
+                  <div className="table-card-header">
+                    <div className="table-card-title-group">
+                      <span className="table-card-id">#{item.id}</span>
+                      <h3 className="table-card-title">{item.name}</h3>
+                    </div>
+                    <span className={item.role === "ADMIN" ? "badge badge-info" : "badge badge-muted"}>
+                      {item.role === "ADMIN" ? "Administrateur" : "Commercial"}
+                    </span>
+                  </div>
+                  <div className="table-card-grid">
+                    <div className="table-card-field">
+                      <span className="table-card-label">Identifiant</span>
+                      <span className="table-card-value font-mono">@{item.username}</span>
+                    </div>
+                    <div className="table-card-field">
+                      <span className="table-card-label">Rôle</span>
+                      <span className="table-card-value">
+                        {item.role === "ADMIN" ? "Administrateur" : "Commercial"}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );

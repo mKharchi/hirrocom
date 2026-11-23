@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { LogoutButton } from "@/app/components/logout-button";
 import { getCurrentUser } from "@/lib/auth/service";
 import { listOrders } from "@/lib/orders/service";
 import type { SafeOrder } from "@/lib/orders/types";
@@ -23,22 +22,19 @@ export default async function CommercialOrdersPage() {
   ];
 
   return (
-    <main className="dashboard">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Espace Commercial</p>
-          <h1>Mes commandes</h1>
-        </div>
-        <LogoutButton />
-      </header>
-
+    <div className="app-shell">
       <CommercialNav />
+      <main className="dashboard">
+      <header className="page-header">
+        <h1>Mes commandes</h1>
+      </header>
 
       <OrdersPanel
         currentUserId={user.id}
         initialOrders={visibleOrders.map(toClientOrder)}
         initialQueue={queue.data.map(toClientOrder)}
       />
-    </main>
+      </main>
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { SafeProduct } from "@/lib/products/types";
+import { ALGERIA_WILAYAS, getCommunesForWilaya } from "@/lib/geo/algeria";
 import {
   REDUCTION_TYPE_OPTIONS,
   computeReduction,
@@ -66,7 +67,7 @@ function reductionFieldError(
 
   const value = Number(normalizeAmountInput(trimmed));
   if (!Number.isFinite(value)) return "Le montant de la réduction est invalide.";
-  if (value <= 0) return "Le montant de la réduction doit être supérieur à 0.";
+  if (value < 0) return "Le montant de la réduction doit être supérieur à 0.";
   if (type === "PERCENTAGE" && value > 100) {
     return "Le pourcentage de réduction ne peut pas dépasser 100 %.";
   }
@@ -113,7 +114,7 @@ export function CommercialCatalog({
 
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [customer, setCustomer] = useState<CustomerForm>(EMPTY_CUSTOMER);
-  const [reductionType, setReductionType] = useState<ReductionType>("NONE");
+  const [reductionType, setReductionType] = useState<ReductionType>("FIXED");
   const [reductionInput, setReductionInput] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [pending, setPending] = useState<boolean>(false);
@@ -151,6 +152,11 @@ export function CommercialCatalog({
     reductionType,
     reductionInput,
     cartTotal
+  );
+
+  const communesOptions = useMemo(
+    () => getCommunesForWilaya(customer.wilaya),
+    [customer.wilaya]
   );
 
   const confirmedSummary = useMemo(() => {
@@ -244,7 +250,7 @@ export function CommercialCatalog({
     if (cartDetails.length === 0) return;
     setError("");
     setConfirmed(null);
-    setReductionType("NONE");
+    setReductionType("FIXED");
     setReductionInput("");
     setCheckoutOpen(true);
   }
@@ -274,7 +280,7 @@ export function CommercialCatalog({
 
     const reductionValue =
       reductionType === "NONE" ? 0 : Number(normalizeAmountInput(reductionInput.trim()));
-    const snapshot = computeReduction(cartTotal, reductionType, reductionValue);
+    const snapshot = computeReduction(cartTotal, "FIXED", reductionValue);
 
     try {
       const response = await fetch("/api/v1/orders", {
@@ -736,30 +742,35 @@ export function CommercialCatalog({
 
                   <label>
                     Wilaya
-                    <input
+                    <select
                       name="wilaya"
                       required
-                      minLength={2}
-                      maxLength={100}
                       value={customer.wilaya}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const newWilaya = e.target.value;
                         setCustomer((prev) => ({
                           ...prev,
-                          wilaya: e.target.value,
-                        }))
-                      }
+                          wilaya: newWilaya,
+                          commune: "",
+                        }));
+                      }}
                       disabled={pending}
-                      placeholder="ex: Alger"
-                    />
+                      aria-label="Sélectionner une wilaya"
+                    >
+                      <option value="">Sélectionnez une wilaya…</option>
+                      {ALGERIA_WILAYAS.map((w) => (
+                        <option key={w.code} value={w.name}>
+                          {w.label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
 
                   <label>
                     Commune
-                    <input
+                    <select
                       name="commune"
                       required
-                      minLength={2}
-                      maxLength={100}
                       value={customer.commune}
                       onChange={(e) =>
                         setCustomer((prev) => ({
@@ -767,9 +778,20 @@ export function CommercialCatalog({
                           commune: e.target.value,
                         }))
                       }
-                      disabled={pending}
-                      placeholder="ex: Bab Ezzouar"
-                    />
+                      disabled={pending || !customer.wilaya}
+                      aria-label="Sélectionner une commune"
+                    >
+                      <option value="">
+                        {customer.wilaya
+                          ? "Sélectionnez une commune…"
+                          : "Sélectionnez d'abord une wilaya"}
+                      </option>
+                      {communesOptions.map((communeName) => (
+                        <option key={communeName} value={communeName}>
+                          {communeName}
+                        </option>
+                      ))}
+                    </select>
                   </label>
 
                   <div
@@ -779,35 +801,18 @@ export function CommercialCatalog({
                       padding: "0.75rem 0.9rem",
                     }}
                   >
-                    <label style={{ marginTop: 0 }}>
-                      Réduction commerciale
-                      <select
-                        value={reductionType}
-                        onChange={(e) => {
-                          setReductionType(e.target.value as ReductionType);
-                          setError("");
-                        }}
-                        disabled={pending}
-                        aria-label="Type de réduction"
-                      >
-                        {REDUCTION_TYPE_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                      <label style={{ marginBottom: "1em", display:"block"  }}>
+                      Réduction commerciale DA
+                    
                     </label>
 
-                    {reductionType !== "NONE" ? (
+                    {
                       <label style={{ marginTop: "0.65rem" }}>
-                        {reductionType === "PERCENTAGE"
-                          ? "Valeur de la réduction (%)"
-                          : "Valeur de la réduction (DA)"}
                         <input
                           type="number"
                           min={0}
-                          step={reductionType === "PERCENTAGE" ? "0.01" : "1"}
-                          max={reductionType === "PERCENTAGE" ? 100 : cartTotal}
+                          step={"1"}
+                          max={ cartTotal}
                           inputMode="decimal"
                           value={reductionInput}
                           onChange={(e) => {
@@ -815,13 +820,9 @@ export function CommercialCatalog({
                             setError("");
                           }}
                           disabled={pending}
-                          placeholder={
-                            reductionType === "PERCENTAGE" ? "ex: 10" : "ex: 500"
+                          placeholder={ "ex: 500"
                           }
-                          aria-label={
-                            reductionType === "PERCENTAGE"
-                              ? "Pourcentage de réduction"
-                              : "Montant de la réduction en dinars"
+                          aria-label={ "Montant de la réduction en dinars"
                           }
                         />
                         {reductionInputError ? (
@@ -834,7 +835,7 @@ export function CommercialCatalog({
                           </span>
                         ) : null}
                       </label>
-                    ) : null}
+                    }
                   </div>
 
                   <div style={{ display: "grid", gap: "0.35rem" }}>

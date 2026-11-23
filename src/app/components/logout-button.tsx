@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-export function LogoutButton() {
+export function LogoutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
 
   async function logout() {
@@ -11,5 +11,5 @@ export function LogoutButton() {
     router.refresh();
   }
 
-  return <button className="button-secondary" onClick={logout}>Se déconnecter</button>;
+  return <button className={`button-secondary ${className}`} onClick={logout}>Se déconnecter</button>;
 }

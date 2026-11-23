@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SafeUser } from "@/lib/auth/types";
 import type { OrderStatus, SafeOrder } from "@/lib/orders/types";
@@ -219,8 +219,7 @@ export function AdminOrdersPanel({
 
   const [orders, setOrders] = useState<OrderView[]>(() => initialOrders.map(normalizeOrder));
   const [nextCursor, setNextCursor] = useState<number | null>(initialNextCursor);
-  const [draftFilters, setDraftFilters] = useState<OrderFilters>(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState<OrderFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -260,23 +259,17 @@ export function AdminOrdersPanel({
     }
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = { ...draftFilters };
-    setAppliedFilters(next);
-    setBulkSummary("");
-    void loadOrders(next);
-  }
-
   function resetFilters() {
-    setDraftFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    setFilters(EMPTY_FILTERS);
     setBulkSummary("");
     void loadOrders(EMPTY_FILTERS);
   }
 
-  function updateDraft<K extends keyof OrderFilters>(key: K, value: OrderFilters[K]) {
-    setDraftFilters((prev) => ({ ...prev, [key]: value }));
+  function updateFilter<K extends keyof OrderFilters>(key: K, value: OrderFilters[K]) {
+    const next = { ...filters, [key]: value };
+    setFilters(next);
+    setBulkSummary("");
+    void loadOrders(next);
   }
 
   async function runTransition(orderId: number, action: "cancel" | "ship") {
@@ -311,7 +304,7 @@ export function AdminOrdersPanel({
           ? `Commande #${orderId} annulée.`
           : `Commande #${orderId} expédiée.`
       );
-      await loadOrders(appliedFilters);
+      await loadOrders(filters);
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -343,11 +336,10 @@ export function AdminOrdersPanel({
       setBulkSummary(
         shipped === 0
           ? "Aucune commande prête à expédier."
-          : `${shipped} commande${shipped > 1 ? "s" : ""} expédiée${
-              shipped > 1 ? "s" : ""
-            }${ids.length > 0 ? ` (#${ids.join(", #")})` : ""}.`
+          : `${shipped} commande${shipped > 1 ? "s" : ""} expédiée${shipped > 1 ? "s" : ""
+          }${ids.length > 0 ? ` (#${ids.join(", #")})` : ""}.`
       );
-      await loadOrders(appliedFilters);
+      await loadOrders(filters);
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -358,7 +350,7 @@ export function AdminOrdersPanel({
 
   function handleExport() {
     setExporting(true);
-    const params = buildParams(appliedFilters);
+    const params = buildParams(filters);
     params.delete("limit");
     const url = `/api/v1/orders/export?${params.toString()}`;
     const link = document.createElement("a");
@@ -390,28 +382,28 @@ export function AdminOrdersPanel({
   }
 
   const visibleOrders = orders;
-  const hasFilters = Object.values(appliedFilters).some((value) => value !== "");
+  const hasFilters = Object.values(filters).some((value) => value !== "");
 
   const confirmTitle =
     confirmState?.kind === "cancel"
       ? `Annuler la commande #${confirmState.order.id} ?`
       : confirmState?.kind === "ship"
-      ? `Expédier la commande #${confirmState.order.id} ?`
-      : "Expédier toutes les commandes prêtes ?";
+        ? `Expédier la commande #${confirmState.order.id} ?`
+        : "Expédier toutes les commandes prêtes ?";
 
   const confirmMessage =
     confirmState?.kind === "cancel"
       ? "La commande passera au statut « Annulée ». Cette action est définitive."
       : confirmState?.kind === "ship"
-      ? "La commande sera marquée comme remise au transporteur."
-      : "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
+        ? "La commande sera marquée comme remise au transporteur."
+        : "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
 
   const confirmLabel =
     confirmState?.kind === "cancel"
       ? "Confirmer l'annulation"
       : confirmState?.kind === "ship"
-      ? "Confirmer l'expédition"
-      : "Expédier les commandes prêtes";
+        ? "Confirmer l'expédition"
+        : "Expédier les commandes prêtes";
 
   function confirmAction() {
     if (!confirmState) return;
@@ -462,8 +454,7 @@ export function AdminOrdersPanel({
           </div>
         </div>
 
-        <form
-          onSubmit={applyFilters}
+        <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
@@ -475,8 +466,8 @@ export function AdminOrdersPanel({
           <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
             Statut
             <select
-              value={draftFilters.status}
-              onChange={(event) => updateDraft("status", event.target.value)}
+              value={filters.status}
+              onChange={(event) => updateFilter("status", event.target.value)}
               style={selectStyle}
               aria-label="Filtrer par statut"
             >
@@ -492,8 +483,8 @@ export function AdminOrdersPanel({
           <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
             Commercial
             <select
-              value={draftFilters.commercialId}
-              onChange={(event) => updateDraft("commercialId", event.target.value)}
+              value={filters.commercialId}
+              onChange={(event) => updateFilter("commercialId", event.target.value)}
               style={selectStyle}
               aria-label="Filtrer par commercial"
             >
@@ -510,8 +501,8 @@ export function AdminOrdersPanel({
             Du
             <input
               type="date"
-              value={draftFilters.from}
-              onChange={(event) => updateDraft("from", event.target.value)}
+              value={filters.from}
+              onChange={(event) => updateFilter("from", event.target.value)}
               style={inputStyle}
               aria-label="Date de début"
             />
@@ -521,8 +512,8 @@ export function AdminOrdersPanel({
             Au
             <input
               type="date"
-              value={draftFilters.to}
-              onChange={(event) => updateDraft("to", event.target.value)}
+              value={filters.to}
+              onChange={(event) => updateFilter("to", event.target.value)}
               style={inputStyle}
               aria-label="Date de fin"
             />
@@ -532,8 +523,8 @@ export function AdminOrdersPanel({
             Client (nom ou téléphone)
             <input
               type="search"
-              value={draftFilters.search}
-              onChange={(event) => updateDraft("search", event.target.value)}
+              value={filters.search}
+              onChange={(event) => updateFilter("search", event.target.value)}
               placeholder="ex: Ahmed ou 0550…"
               style={inputStyle}
               aria-label="Rechercher un client"
@@ -544,8 +535,8 @@ export function AdminOrdersPanel({
             Wilaya
             <input
               type="search"
-              value={draftFilters.wilaya}
-              onChange={(event) => updateDraft("wilaya", event.target.value)}
+              value={filters.wilaya}
+              onChange={(event) => updateFilter("wilaya", event.target.value)}
               placeholder="ex: Alger"
               style={inputStyle}
               aria-label="Filtrer par wilaya"
@@ -553,9 +544,6 @@ export function AdminOrdersPanel({
           </label>
 
           <div style={{ display: "flex", gap: ".6rem", gridColumn: "1 / -1" }}>
-            <button type="submit" disabled={loading} style={{ padding: ".55rem 1rem" }}>
-              {loading ? "Chargement…" : "Appliquer les filtres"}
-            </button>
             <button
               type="button"
               className="button-secondary"
@@ -566,7 +554,7 @@ export function AdminOrdersPanel({
               Réinitialiser
             </button>
           </div>
-        </form>
+        </div>
 
         {bulkSummary ? (
           <p
@@ -595,108 +583,205 @@ export function AdminOrdersPanel({
       </section>
 
       <section className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>N°</th>
-                <th>Date</th>
-                <th>Client</th>
-                <th>Livraison</th>
-                <th>Commercial</th>
-                <th>Préparateur</th>
-                <th>Total</th>
-                <th>Statut</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleOrders.length === 0 ? (
+        <div className="responsive-table-container">
+          {/* Desktop Table View */}
+          <div className="table-desktop-view table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td
-                    colSpan={9}
-                    style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}
-                  >
-                    {loading ? "Chargement des commandes…" : "Aucune commande trouvée."}
-                  </td>
+                  <th>N°</th>
+                  <th>Date</th>
+                  <th>Client</th>
+                  <th>Livraison</th>
+                  <th>Commercial</th>
+                  <th>Préparateur</th>
+                  <th>Total</th>
+                  <th>Statut</th>
+                  <th>Actions</th>
                 </tr>
-              ) : (
-                visibleOrders.map((order) => {
-                  const meta = STATUS_META[order.status];
-                  return (
-                    <tr key={order.id}>
-                      <td>
-                        <strong>#{order.id}</strong>
-                      </td>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(order.createdAt)}</td>
-                      <td>
-                        <div style={{ fontWeight: 700 }}>{order.customerName}</div>
-                        <div className="muted" style={{ fontSize: ".82rem" }}>
-                          {order.customerPhone}
-                        </div>
-                      </td>
-                      <td>
-                        {order.wilaya}
-                        <div className="muted" style={{ fontSize: ".82rem" }}>
-                          {order.commune}
-                        </div>
-                      </td>
-                      <td>{order.commercial?.name ?? "—"}</td>
-                      <td>{order.preparedBy?.name ?? "—"}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatMoney(order.totalAmount)}</td>
-                      <td>
-                        <span
-                          className="badge"
-                          style={{
-                            background: meta.background,
-                            color: meta.color,
-                            border: `1px solid ${meta.border}`,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {meta.label}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-                          <button
-                            type="button"
-                            className="button-secondary"
-                            style={smallButtonStyle}
-                            onClick={() => {
-                              setActionError("");
-                              setDetailOrder(order);
+              </thead>
+              <tbody>
+                {visibleOrders.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}
+                    >
+                      {loading ? "Chargement des commandes…" : "Aucune commande trouvée."}
+                    </td>
+                  </tr>
+                ) : (
+                  visibleOrders.map((order) => {
+                    const meta = STATUS_META[order.status];
+                    return (
+                      <tr key={order.id}>
+                        <td>
+                          <strong>#{order.id}</strong>
+                        </td>
+                        <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(order.createdAt)}</td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>{order.customerName}</div>
+                          <div className="muted" style={{ fontSize: ".82rem" }}>
+                            {order.customerPhone}
+                          </div>
+                        </td>
+                        <td>
+                          {order.wilaya}
+                          <div className="muted" style={{ fontSize: ".82rem" }}>
+                            {order.commune}
+                          </div>
+                        </td>
+                        <td>{order.commercial?.name ?? "—"}</td>
+                        <td>{order.preparedBy?.name ?? "—"}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>{formatMoney(order.totalAmount)}</td>
+                        <td>
+                          <span
+                            className="badge"
+                            style={{
+                              background: meta.background,
+                              color: meta.color,
+                              border: `1px solid ${meta.border}`,
+                              whiteSpace: "nowrap",
                             }}
                           >
-                            Détail
-                          </button>
-                          {order.status === "READY" ? (
-                            <button
-                              type="button"
-                              style={smallButtonStyle}
-                              onClick={() => askShip(order)}
-                            >
-                              Expédier
-                            </button>
-                          ) : null}
-                          {CANCELLABLE_STATUSES.includes(order.status) ? (
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
                             <button
                               type="button"
                               className="button-secondary"
                               style={smallButtonStyle}
-                              onClick={() => askCancel(order)}
+                              onClick={() => {
+                                setActionError("");
+                                setDetailOrder(order);
+                              }}
                             >
-                              Annuler
+                              Détail
                             </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                            {order.status === "READY" ? (
+                              <button
+                                type="button"
+                                style={smallButtonStyle}
+                                onClick={() => askShip(order)}
+                              >
+                                Expédier
+                              </button>
+                            ) : null}
+                            {CANCELLABLE_STATUSES.includes(order.status) ? (
+                              <button
+                                type="button"
+                                className="button-secondary"
+                                style={smallButtonStyle}
+                                onClick={() => askCancel(order)}
+                              >
+                                Annuler
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Cards View (Mobile / Narrow screens) */}
+          <div className="table-cards-view">
+            {visibleOrders.length === 0 ? (
+              <div className="table-cards-empty">
+                {loading ? "Chargement des commandes…" : "Aucune commande trouvée."}
+              </div>
+            ) : (
+              visibleOrders.map((order) => {
+                const meta = STATUS_META[order.status];
+                return (
+                  <article key={order.id} className="table-card">
+                    <div className="table-card-header">
+                      <div className="table-card-title-group">
+                        <span className="table-card-id">#{order.id}</span>
+                        <h3 className="table-card-title">{order.customerName}</h3>
+                        <span className="muted" style={{ fontSize: ".82rem" }}>
+                          {order.customerPhone}
+                        </span>
+                      </div>
+                      <span
+                        className="badge"
+                        style={{
+                          background: meta.background,
+                          color: meta.color,
+                          border: `1px solid ${meta.border}`,
+                        }}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+
+                    <div className="table-card-grid">
+                      <div className="table-card-field">
+                        <span className="table-card-label">Montant total</span>
+                        <span className="table-card-value table-card-price">
+                          {formatMoney(order.totalAmount)}
+                        </span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Date</span>
+                        <span className="table-card-value">{formatDateTime(order.createdAt)}</span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Livraison</span>
+                        <span className="table-card-value">
+                          {order.wilaya} · {order.commune}
+                        </span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Commercial</span>
+                        <span className="table-card-value">{order.commercial?.name ?? "—"}</span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Préparateur</span>
+                        <span className="table-card-value">{order.preparedBy?.name ?? "—"}</span>
+                      </div>
+                    </div>
+
+                    <div className="table-card-actions">
+                      <button
+                        type="button"
+                        className="button-secondary table-card-btn"
+                        onClick={() => {
+                          setActionError("");
+                          setDetailOrder(order);
+                        }}
+                      >
+                        Détail
+                      </button>
+                      {order.status === "READY" ? (
+                        <button
+                          type="button"
+                          className="table-card-btn"
+                          onClick={() => askShip(order)}
+                        >
+                          Expédier
+                        </button>
+                      ) : null}
+                      {CANCELLABLE_STATUSES.includes(order.status) ? (
+                        <button
+                          type="button"
+                          className="button-secondary table-card-btn"
+                          onClick={() => askCancel(order)}
+                        >
+                          Annuler
+                        </button>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
         </div>
 
         {nextCursor ? (
@@ -704,7 +789,7 @@ export function AdminOrdersPanel({
             <button
               type="button"
               className="button-secondary"
-              onClick={() => void loadOrders(appliedFilters, nextCursor)}
+              onClick={() => void loadOrders(filters, nextCursor)}
               disabled={loading}
             >
               {loading ? "Chargement…" : "Charger plus de commandes"}
@@ -791,58 +876,110 @@ export function AdminOrdersPanel({
               </div>
             </div>
 
-            <div className="table-wrap" style={{ marginTop: "1.3rem" }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Produit</th>
-                    <th>Qté</th>
-                    <th>Prix unitaire</th>
-                    <th>Total ligne</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detailOrder.items.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        {item.productName}{" "}
-                        <span className="muted" style={{ fontSize: ".8rem" }}>
-                          #{item.productId}
-                        </span>
-                      </td>
-                      <td>{item.quantity}</td>
-                      <td>{formatMoney(item.unitPrice)}</td>
-                      <td>{formatMoney(String(Number(item.unitPrice) * item.quantity))}</td>
+            <div className="responsive-table-container" style={{ marginTop: "1.3rem" }}>
+              {/* Desktop Table View */}
+              <div className="table-desktop-view table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Produit</th>
+                      <th>Qté</th>
+                      <th>Prix unitaire</th>
+                      <th>Total ligne</th>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot>
+                  </thead>
+                  <tbody>
+                    {detailOrder.items.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          {item.productName}{" "}
+                          <span className="muted" style={{ fontSize: ".8rem" }}>
+                            #{item.productId}
+                          </span>
+                        </td>
+                        <td>{item.quantity}</td>
+                        <td>{formatMoney(item.unitPrice)}</td>
+                        <td>{formatMoney(String(Number(item.unitPrice) * item.quantity))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    {Number(detailOrder.reductionAmount) > 0 ? (
+                      <>
+                        <tr>
+                          <td colSpan={3} style={{ textAlign: "right", fontWeight: 600 }}>
+                            Sous-total
+                          </td>
+                          <td>{formatMoney(detailOrder.subtotalAmount)}</td>
+                        </tr>
+                        <tr>
+                          <td colSpan={3} style={{ textAlign: "right", color: "var(--danger, #dc2626)" }}>
+                            Réduction {detailOrder.reductionType === "PERCENTAGE" && detailOrder.reductionValue ? `(${Number(detailOrder.reductionValue)}%)` : ""}
+                          </td>
+                          <td style={{ color: "var(--danger, #dc2626)", fontWeight: 600 }}>
+                            −{formatMoney(detailOrder.reductionAmount)}
+                          </td>
+                        </tr>
+                      </>
+                    ) : null}
+                    <tr>
+                      <td colSpan={3} style={{ textAlign: "right", fontWeight: 700 }}>
+                        Total commande
+                      </td>
+                      <td style={{ fontWeight: 800 }}>{formatMoney(detailOrder.totalAmount)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Cards View (Mobile / Narrow screens) */}
+              <div className="table-cards-view">
+                {detailOrder.items.map((item) => (
+                  <div key={item.id} className="table-card" style={{ padding: ".85rem 1rem" }}>
+                    <div className="table-card-header" style={{ marginBottom: 0 }}>
+                      <div className="table-card-title-group">
+                        <span className="table-card-id">#{item.productId}</span>
+                        <strong style={{ fontSize: "1rem" }}>{item.productName}</strong>
+                      </div>
+                      <span className="table-card-price">
+                        {formatMoney(String(Number(item.unitPrice) * item.quantity))}
+                      </span>
+                    </div>
+                    <div className="table-card-grid" style={{ gridTemplateColumns: "1fr 1fr", padding: ".55rem .75rem" }}>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Quantité</span>
+                        <span className="table-card-value">× {item.quantity}</span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Prix unitaire</span>
+                        <span className="table-card-value">{formatMoney(item.unitPrice)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Recap card for totals on mobile */}
+                <div className="table-card" style={{ background: "#fafaf8", padding: ".9rem 1rem" }}>
                   {Number(detailOrder.reductionAmount) > 0 ? (
-                    <>
-                      <tr>
-                        <td colSpan={3} style={{ textAlign: "right", fontWeight: 600 }}>
-                          Sous-total
-                        </td>
-                        <td>{formatMoney(detailOrder.subtotalAmount)}</td>
-                      </tr>
-                      <tr>
-                        <td colSpan={3} style={{ textAlign: "right", color: "var(--danger, #dc2626)" }}>
-                          Réduction {detailOrder.reductionType === "PERCENTAGE" && detailOrder.reductionValue ? `(${Number(detailOrder.reductionValue)}%)` : ""}
-                        </td>
-                        <td style={{ color: "var(--danger, #dc2626)", fontWeight: 600 }}>
-                          −{formatMoney(detailOrder.reductionAmount)}
-                        </td>
-                      </tr>
-                    </>
+                    <div style={{ display: "grid", gap: ".4rem", marginBottom: ".6rem" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span className="muted">Sous-total</span>
+                        <span>{formatMoney(detailOrder.subtotalAmount)}</span>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", color: "var(--danger, #dc2626)" }}>
+                        <span>Réduction {detailOrder.reductionType === "PERCENTAGE" && detailOrder.reductionValue ? `(${Number(detailOrder.reductionValue)}%)` : ""}</span>
+                        <span style={{ fontWeight: 600 }}>−{formatMoney(detailOrder.reductionAmount)}</span>
+                      </div>
+                    </div>
                   ) : null}
-                  <tr>
-                    <td colSpan={3} style={{ textAlign: "right", fontWeight: 700 }}>
-                      Total commande
-                    </td>
-                    <td style={{ fontWeight: 800 }}>{formatMoney(detailOrder.totalAmount)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border)", paddingTop: ".6rem" }}>
+                    <strong style={{ fontSize: "1.05rem" }}>Total commande</strong>
+                    <strong style={{ fontSize: "1.15rem", color: "var(--brand)" }}>
+                      {formatMoney(detailOrder.totalAmount)}
+                    </strong>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {actionError ? (
