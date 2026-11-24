@@ -79,8 +79,20 @@
             "codecId": "pg/text@1",
             "members": [
               {
-                "name": "ADMIN",
-                "value": "ADMIN"
+                "name": "SUPERADMIN",
+                "value": "SUPERADMIN"
+              },
+              {
+                "name": "PRODUCT_MANAGER",
+                "value": "PRODUCT_MANAGER"
+              },
+              {
+                "name": "ORDER_MANAGER",
+                "value": "ORDER_MANAGER"
+              },
+              {
+                "name": "STOCK_MANAGER",
+                "value": "STOCK_MANAGER"
               },
               {
                 "name": "COMMERCIAL",
@@ -1603,8 +1615,8 @@
             "User": {
               "checks": [
                 {
-                  "expression": "\"role\" IN ('ADMIN', 'COMMERCIAL')",
-                  "name": "User_role_check_9783de42",
+                  "expression": "\"role\" IN ('SUPERADMIN', 'PRODUCT_MANAGER', 'ORDER_MANAGER', 'STOCK_MANAGER', 'COMMERCIAL')",
+                  "name": "User_role_check_fc714d83",
                   "prefix": "User_role_check"
                 }
               ],
@@ -1741,7 +1753,10 @@
             "UserRole": {
               "kind": "valueSet",
               "values": [
-                "ADMIN",
+                "SUPERADMIN",
+                "PRODUCT_MANAGER",
+                "ORDER_MANAGER",
+                "STOCK_MANAGER",
                 "COMMERCIAL"
               ]
             }
@@ -1751,7 +1766,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fd2806150fbe1b1222bc18255b665b910ba7682e0ebc9c7ab44b9ae385870d38"
+    "storageHash": "908b444cbaa673fa33af60179b5ab9c4c3b9e602c236504629f44fa9df287e6e"
   },
   "execution": {
     "executionHash": "9d8b1b1f186cb5154fee774949ce2109635203177700c2232af8992616864737",

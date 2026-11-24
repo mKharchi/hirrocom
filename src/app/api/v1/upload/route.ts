@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/service";
+import { requireProductManager } from "@/lib/auth/service";
 import { apiError, handleApiError } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ const ALLOWED_MIME_TYPES: Record<string, string> = {
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin();
+    await requireProductManager();
 
     const formData = await request.formData();
     const file = formData.get("file");

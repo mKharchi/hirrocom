@@ -1,8 +1,18 @@
+export const USER_ROLES = [
+  "SUPERADMIN",
+  "PRODUCT_MANAGER",
+  "ORDER_MANAGER",
+  "STOCK_MANAGER",
+  "COMMERCIAL",
+] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
 export type SafeUser = {
   id: number;
   username: string;
   name: string;
-  role: "ADMIN" | "COMMERCIAL";
+  role: UserRole;
 };
 
 export class AuthenticationError extends Error {

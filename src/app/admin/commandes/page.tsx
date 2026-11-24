@@ -1,16 +1,18 @@
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/app/admin/components/admin-nav";
 import { getCurrentUser, listUsers } from "@/lib/auth/service";
+import { canManageOrders, canManageUsers, homePathFor } from "@/lib/auth/permissions";
 import { listOrders } from "@/lib/orders/service";
 import { AdminOrdersPanel } from "./orders-panel";
 
 export default async function AdminOrdersPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/connexion");
-  if (user.role !== "ADMIN") redirect("/commercial");
+  if (!canManageOrders(user)) redirect(homePathFor(user.role));
 
-  const [orders, users] = await Promise.all([listOrders({ limit: 50 }), listUsers(100)]);
-  const commercials = users.data.filter((item) => item.role === "COMMERCIAL");
+  const orders = await listOrders({ limit: 50 });
+  const users = canManageUsers(user) ? await listUsers(100) : null;
+  const commercials = users?.data.filter((item) => item.role === "COMMERCIAL") ?? [];
 
   return (
     <div className="app-shell">

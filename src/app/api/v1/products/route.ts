@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, requireCurrentUser } from "@/lib/auth/service";
+import { requireCurrentUser, requireProductManager } from "@/lib/auth/service";
 import { createProduct, listProducts } from "@/lib/products/service";
 import { createProductSchema } from "@/lib/products/validation";
 import { apiError, handleApiError, jsonBody } from "@/lib/http";
@@ -41,9 +41,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireAdmin();
+    const productManager = await requireProductManager();
     const input = createProductSchema.parse(await jsonBody(request));
-    const product = await createProduct(input, admin.id);
+    const product = await createProduct(input, productManager.id);
 
     if (!product) {
       return apiError(409, "Un produit avec cet identifiant existe déjà.");

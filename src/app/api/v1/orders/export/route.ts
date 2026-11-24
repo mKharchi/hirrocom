@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/service";
+import { requireCurrentUser } from "@/lib/auth/service";
+import { canExportOrders } from "@/lib/auth/permissions";
+import { AuthorizationError } from "@/lib/auth/types";
 import { buildOrdersWorkbook } from "@/lib/orders/export";
 import { listOrdersForExport } from "@/lib/orders/service";
 import { parseOrderFilters } from "@/lib/orders/validation";
@@ -10,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    await requireAdmin();
+    const user = await requireCurrentUser();
+    if (!canExportOrders(user)) throw new AuthorizationError();
 
     const url = new URL(request.url);
     const filters = parseOrderFilters(url.searchParams);

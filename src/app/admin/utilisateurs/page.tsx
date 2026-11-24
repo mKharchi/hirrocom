@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/app/admin/components/admin-nav";
 import { getCurrentUser, listUsers } from "@/lib/auth/service";
+import { canManageUsers, homePathFor } from "@/lib/auth/permissions";
 import { UsersPanel } from "./users-panel";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/connexion");
-  if (user.role !== "ADMIN") redirect("/commercial");
+  if (!canManageUsers(user)) redirect(homePathFor(user.role));
   const users = await listUsers(25);
 
   return (

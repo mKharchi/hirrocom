@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireCurrentUser } from "@/lib/auth/service";
+import { canReadAllOrders } from "@/lib/auth/permissions";
+import { AuthorizationError } from "@/lib/auth/types";
 import { getOrderById } from "@/lib/orders/service";
 import { apiError, handleApiError } from "@/lib/http";
 
@@ -17,6 +19,10 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     if (!Number.isInteger(numericId) || numericId <= 0) {
       return apiError(400, "Identifiant de commande invalide.");
+    }
+
+    if (user.role !== "COMMERCIAL" && !canReadAllOrders(user)) {
+      throw new AuthorizationError("Ce rôle ne peut pas consulter les commandes.");
     }
 
     const order = await getOrderById(numericId);

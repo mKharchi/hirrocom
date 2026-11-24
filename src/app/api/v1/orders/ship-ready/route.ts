@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/service";
+import { requireOrderManager } from "@/lib/auth/service";
 import { shipAllReadyOrders } from "@/lib/orders/service";
 import { handleApiError } from "@/lib/http";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    await requireAdmin();
+    await requireOrderManager();
 
     const result = await shipAllReadyOrders();
 

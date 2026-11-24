@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireCurrentUser } from "@/lib/auth/service";
-import { AuthorizationError } from "@/lib/auth/types";
+import { requireOrderManager } from "@/lib/auth/service";
 import { markOrderReady } from "@/lib/orders/service";
 import { apiError, handleApiError } from "@/lib/http";
 
@@ -12,12 +11,7 @@ type RouteParams = {
 
 export async function PATCH(_request: Request, { params }: RouteParams) {
   try {
-    const user = await requireCurrentUser();
-    if (user.role !== "COMMERCIAL") {
-      throw new AuthorizationError(
-        "Seuls les commerciaux peuvent marquer une commande prête."
-      );
-    }
+    await requireOrderManager();
 
     const { id } = await params;
     const numericId = Number(id);
@@ -26,7 +20,7 @@ export async function PATCH(_request: Request, { params }: RouteParams) {
       return apiError(400, "Identifiant de commande invalide.");
     }
 
-    const result = await markOrderReady(numericId, user.id);
+    const result = await markOrderReady(numericId);
 
     if (!result.ok) {
       if (result.reason === "not_found") {

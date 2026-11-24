@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/service";
+import { requireOrderManager } from "@/lib/auth/service";
 import { shipOrder } from "@/lib/orders/service";
 import { apiError, handleApiError } from "@/lib/http";
 
@@ -11,7 +11,7 @@ type RouteParams = {
 
 export async function PATCH(_request: Request, { params }: RouteParams) {
   try {
-    await requireAdmin();
+    await requireOrderManager();
 
     const { id } = await params;
     const numericId = Number(id);

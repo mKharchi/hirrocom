@@ -1,7 +1,10 @@
 // use prisma-8
 
 enum UserRole {
-  ADMIN
+  SUPERADMIN
+  PRODUCT_MANAGER
+  ORDER_MANAGER
+  STOCK_MANAGER
   COMMERCIAL
 }
 

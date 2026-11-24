@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireCurrentUser } from "@/lib/auth/service";
 import { AuthorizationError } from "@/lib/auth/types";
+import { canCreateOrder, canReadAllOrders } from "@/lib/auth/permissions";
+import { db } from "@/prisma/db";
 import { createOrder, listOrders } from "@/lib/orders/service";
 import { createOrderSchema, parseOrderFilters } from "@/lib/orders/validation";
 import { apiError, handleApiError, jsonBody } from "@/lib/http";
@@ -13,16 +15,19 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const filters = parseOrderFilters(url.searchParams);
 
-    // Commercials only ever see their own orders; admins may scope by any
-    // commercial using either `commercial` or `commercialId`.
-    const commercialId =
-      user.role === "ADMIN"
-        ? filters.commercialId ?? filters.commercial
-        : user.id;
+    // Commercials only ever see orders they created. Superadmins, order managers,
+    // and stock managers may read the full order board and apply its filters.
+    if (user.role !== "COMMERCIAL" && !canReadAllOrders(user)) {
+      throw new AuthorizationError("Ce rôle ne peut pas consulter les commandes.");
+    }
+
+    const commercialId = canReadAllOrders(user)
+      ? filters.commercialId ?? filters.commercial
+      : user.id;
 
     const result = await listOrders({
       commercialId,
-      preparedById: user.role === "ADMIN" ? filters.preparedById : undefined,
+      preparedById: canReadAllOrders(user) ? filters.preparedById : undefined,
       status: filters.status,
       search: filters.search,
       wilaya: filters.wilaya,
@@ -41,12 +46,24 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUser();
-    if (user.role !== "COMMERCIAL") {
-      throw new AuthorizationError("Seuls les commerciaux peuvent créer une commande.");
+    if (!canCreateOrder(user)) {
+      throw new AuthorizationError("Ce rôle ne peut pas créer de commande.");
     }
 
     const input = createOrderSchema.parse(await jsonBody(request));
-    const result = await createOrder(input, user.id);
+    const commercialId = user.role === "COMMERCIAL" ? user.id : input.commercialId;
+    if (!commercialId) {
+      return apiError(422, "Un commercial responsable est requis pour cette commande.");
+    }
+
+    if (user.role !== "COMMERCIAL") {
+      const commercial = await db.orm.public.User.first({ id: commercialId });
+      if (!commercial || commercial.role !== "COMMERCIAL") {
+        return apiError(422, "Le commercial responsable est invalide.");
+      }
+    }
+
+    const result = await createOrder(input, commercialId);
 
     if (!result.ok) {
       return apiError(409, "Un ou plusieurs produits ne sont plus disponibles.", {

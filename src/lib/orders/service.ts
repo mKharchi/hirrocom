@@ -285,15 +285,9 @@ export async function claimOrder(
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function markOrderReady(
-  orderId: number,
-  commercialId: number
-): Promise<TransitionResult> {
+export async function markOrderReady(orderId: number): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
-  if (existing.preparedById !== commercialId) {
-    return { ok: false, reason: "forbidden" };
-  }
 
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.eq("PREPARING"))
@@ -303,17 +297,9 @@ export async function markOrderReady(
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function cancelOrder(
-  orderId: number,
-  actor: { id: number; role: "ADMIN" | "COMMERCIAL" }
-): Promise<TransitionResult> {
+export async function cancelOrder(orderId: number): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
-
-  if (actor.role === "COMMERCIAL") {
-    if (existing.commercialId !== actor.id) return { ok: false, reason: "forbidden" };
-    if (existing.status !== "CONFIRMED") return { ok: false, reason: "forbidden" };
-  }
 
   const cancellableStatuses: SafeOrder["status"][] = ["CONFIRMED", "PREPARING", "READY"];
   if (!cancellableStatuses.includes(existing.status)) {

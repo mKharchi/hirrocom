@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireCurrentUser } from "@/lib/auth/service";
-import { AuthorizationError } from "@/lib/auth/types";
+import { requireOrderManager } from "@/lib/auth/service";
 import { claimOrder } from "@/lib/orders/service";
 import { apiError, handleApiError } from "@/lib/http";
 
@@ -12,12 +11,7 @@ type RouteParams = {
 
 export async function PATCH(_request: Request, { params }: RouteParams) {
   try {
-    const user = await requireCurrentUser();
-    if (user.role !== "COMMERCIAL") {
-      throw new AuthorizationError(
-        "Seuls les commerciaux peuvent prendre une commande en préparation."
-      );
-    }
+    const user = await requireOrderManager();
 
     const { id } = await params;
     const numericId = Number(id);

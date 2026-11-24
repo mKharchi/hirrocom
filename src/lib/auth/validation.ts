@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USER_ROLES } from "./types";
 
 const username = z
   .string()
@@ -13,11 +14,16 @@ const password = z
 
 export const loginSchema = z.object({ username, password: z.string().min(1) });
 
-export const createCommercialSchema = z.object({
+export const createUserSchema = z.object({
   name: z.string().trim().min(2, "Le nom est requis.").max(120, "Le nom est trop long."),
   username,
   password,
+  role: z.enum(USER_ROLES).default("COMMERCIAL"),
 });
 
+// Kept as an alias while existing call sites are migrated.
+export const createCommercialSchema = createUserSchema.omit({ role: true });
+
 export type LoginInput = z.infer<typeof loginSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type CreateCommercialInput = z.infer<typeof createCommercialSchema>;

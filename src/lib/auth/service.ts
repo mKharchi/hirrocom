@@ -2,15 +2,16 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "@/prisma/db";
 import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "./session-cookie";
-import { AuthenticationError, AuthorizationError, type SafeUser } from "./types";
+import { AuthenticationError, AuthorizationError, type SafeUser, type UserRole } from "./types";
 import { hashPassword, verifyPassword } from "./password";
-import type { CreateCommercialInput } from "./validation";
+import type { CreateUserInput } from "./validation";
+import { canManageOrders, canManageProducts, canManageUsers, canReadAllOrders } from "./permissions";
 
 function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function toSafeUser(user: { id: number; username: string; name: string; role: "ADMIN" | "COMMERCIAL" }): SafeUser {
+function toSafeUser(user: { id: number; username: string; name: string; role: UserRole }): SafeUser {
   return { id: user.id, username: user.username, name: user.name, role: user.role };
 }
 
@@ -52,11 +53,32 @@ export async function requireCurrentUser() {
   return user;
 }
 
-export async function requireAdmin() {
+export async function requireSuperadmin() {
   const user = await requireCurrentUser();
-  if (user.role !== "ADMIN") throw new AuthorizationError();
+  if (!canManageUsers(user)) throw new AuthorizationError();
   return user;
 }
+
+export async function requireProductManager() {
+  const user = await requireCurrentUser();
+  if (!canManageProducts(user)) throw new AuthorizationError();
+  return user;
+}
+
+export async function requireOrderManager() {
+  const user = await requireCurrentUser();
+  if (!canManageOrders(user)) throw new AuthorizationError();
+  return user;
+}
+
+export async function requireAllOrdersReader() {
+  const user = await requireCurrentUser();
+  if (!canReadAllOrders(user)) throw new AuthorizationError();
+  return user;
+}
+
+// Compatibility alias for legacy call sites. New code must use a capability-specific guard.
+export const requireAdmin = requireSuperadmin;
 
 export async function authenticate(username: string, password: string) {
   const user = await db.orm.public.User.first({ username });
@@ -64,7 +86,7 @@ export async function authenticate(username: string, password: string) {
   return toSafeUser(user);
 }
 
-export async function createCommercial(input: CreateCommercialInput, adminId: number) {
+export async function createUser(input: CreateUserInput, createdById: number) {
   const duplicate = await db.orm.public.User.first({ username: input.username });
   if (duplicate) return null;
 
@@ -73,10 +95,17 @@ export async function createCommercial(input: CreateCommercialInput, adminId: nu
     name: input.name,
     username: input.username,
     passwordHash,
-    role: "COMMERCIAL",
-    createdById: adminId,
+    role: input.role,
+    createdById,
   });
   return toSafeUser(user);
+}
+
+export async function createCommercial(
+  input: Omit<CreateUserInput, "role">,
+  createdById: number
+) {
+  return createUser({ ...input, role: "COMMERCIAL" }, createdById);
 }
 
 export async function listUsers(limit: number, cursor?: number) {

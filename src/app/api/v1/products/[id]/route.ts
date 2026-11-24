@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, requireCurrentUser } from "@/lib/auth/service";
+import { requireCurrentUser, requireProductManager } from "@/lib/auth/service";
 import { getProductById, updateProduct } from "@/lib/products/service";
 import { updateProductSchema } from "@/lib/products/validation";
 import { apiError, handleApiError, jsonBody } from "@/lib/http";
@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
-    await requireAdmin();
+    await requireProductManager();
     const { id } = await params;
     const numericId = Number(id);
 

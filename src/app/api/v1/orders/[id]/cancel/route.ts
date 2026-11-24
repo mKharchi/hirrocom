@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireCurrentUser } from "@/lib/auth/service";
+import { requireOrderManager } from "@/lib/auth/service";
 import { cancelOrder } from "@/lib/orders/service";
 import { apiError, handleApiError } from "@/lib/http";
 
@@ -11,7 +11,7 @@ type RouteParams = {
 
 export async function PATCH(_request: Request, { params }: RouteParams) {
   try {
-    const user = await requireCurrentUser();
+    await requireOrderManager();
 
     const { id } = await params;
     const numericId = Number(id);
@@ -20,7 +20,7 @@ export async function PATCH(_request: Request, { params }: RouteParams) {
       return apiError(400, "Identifiant de commande invalide.");
     }
 
-    const result = await cancelOrder(numericId, { id: user.id, role: user.role });
+    const result = await cancelOrder(numericId);
 
     if (!result.ok) {
       if (result.reason === "not_found") {

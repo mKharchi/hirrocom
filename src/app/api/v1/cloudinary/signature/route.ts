@@ -1,6 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/service";
+import { requireProductManager } from "@/lib/auth/service";
 import { apiError, handleApiError } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ const PRODUCT_FOLDER = "hirrocom/products";
 
 export async function POST(request: Request) {
     try {
-        await requireAdmin();
+        await requireProductManager();
 
         const body = await request.json();
         const paramsToSign = body?.paramsToSign;

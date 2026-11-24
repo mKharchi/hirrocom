@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'fd2806150fbe1b1222bc18255b665b910ba7682e0ebc9c7ab44b9ae385870d38'>;
+  StorageHashBase<'908b444cbaa673fa33af60179b5ab9c4c3b9e602c236504629f44fa9df287e6e'>;
 export type ExecutionHash =
   ExecutionHashBase<'9d8b1b1f186cb5154fee774949ce2109635203177700c2232af8992616864737'>;
 export type ProfileHash =
@@ -292,8 +292,10 @@ type FieldTypeOverrides = {
       };
       readonly User: {
         readonly role: {
-          readonly output: 'ADMIN' | 'COMMERCIAL';
-          readonly input: 'ADMIN' | 'COMMERCIAL';
+          readonly output:
+            'SUPERADMIN' | 'PRODUCT_MANAGER' | 'ORDER_MANAGER' | 'STOCK_MANAGER' | 'COMMERCIAL';
+          readonly input:
+            'SUPERADMIN' | 'PRODUCT_MANAGER' | 'ORDER_MANAGER' | 'STOCK_MANAGER' | 'COMMERCIAL';
         };
       };
     };
@@ -330,8 +332,10 @@ type ColumnTypeOverrides = {
     };
     readonly User: {
       readonly role: {
-        readonly output: 'ADMIN' | 'COMMERCIAL';
-        readonly input: 'ADMIN' | 'COMMERCIAL';
+        readonly output:
+          'SUPERADMIN' | 'PRODUCT_MANAGER' | 'ORDER_MANAGER' | 'STOCK_MANAGER' | 'COMMERCIAL';
+        readonly input:
+          'SUPERADMIN' | 'PRODUCT_MANAGER' | 'ORDER_MANAGER' | 'STOCK_MANAGER' | 'COMMERCIAL';
       };
     };
   };
@@ -1044,7 +1048,13 @@ type ContractBase = Omit<
             };
             readonly UserRole: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['ADMIN', 'COMMERCIAL'];
+              readonly values: readonly [
+                'SUPERADMIN',
+                'PRODUCT_MANAGER',
+                'ORDER_MANAGER',
+                'STOCK_MANAGER',
+                'COMMERCIAL',
+              ];
             };
           };
         };
@@ -1656,7 +1666,10 @@ type ContractBase = Omit<
           readonly UserRole: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
-              { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
+              { readonly name: 'SUPERADMIN'; readonly value: 'SUPERADMIN' },
+              { readonly name: 'PRODUCT_MANAGER'; readonly value: 'PRODUCT_MANAGER' },
+              { readonly name: 'ORDER_MANAGER'; readonly value: 'ORDER_MANAGER' },
+              { readonly name: 'STOCK_MANAGER'; readonly value: 'STOCK_MANAGER' },
               { readonly name: 'COMMERCIAL'; readonly value: 'COMMERCIAL' },
             ];
           };
@@ -1675,7 +1688,10 @@ type ContractBase = Omit<
             { readonly name: 'FIXED'; readonly value: 'FIXED' },
           ];
           readonly UserRole: readonly [
-            { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
+            { readonly name: 'SUPERADMIN'; readonly value: 'SUPERADMIN' },
+            { readonly name: 'PRODUCT_MANAGER'; readonly value: 'PRODUCT_MANAGER' },
+            { readonly name: 'ORDER_MANAGER'; readonly value: 'ORDER_MANAGER' },
+            { readonly name: 'STOCK_MANAGER'; readonly value: 'STOCK_MANAGER' },
             { readonly name: 'COMMERCIAL'; readonly value: 'COMMERCIAL' },
           ];
         };

@@ -3,6 +3,8 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { homePathFor } from "@/lib/auth/permissions";
+import type { UserRole } from "@/lib/auth/types";
 
 const emptySubscribe = () => () => {};
 function useHydrated() {
@@ -31,7 +33,7 @@ export function LoginForm() {
       setError(payload?.error?.message ?? "Impossible de vous connecter.");
       return;
     }
-    router.push(payload.data.role === "ADMIN" ? "/admin/utilisateurs" : "/commercial");
+    router.push(homePathFor(payload.data.role as UserRole));
     router.refresh();
   }
 

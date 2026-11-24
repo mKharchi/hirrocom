@@ -6,14 +6,14 @@ import { db } from "../src/prisma/db";
 async function main() {
   const username = process.env.ADMIN_USERNAME;
   const password = process.env.ADMIN_PASSWORD;
-  const name = process.env.ADMIN_NAME ?? "Administrateur";
+  const name = process.env.ADMIN_NAME ?? "Superadmin";
   if (!username || !password) throw new Error("ADMIN_USERNAME et ADMIN_PASSWORD sont requis.");
 
   const input = createCommercialSchema.parse({ name, username, password });
   const existing = await db.orm.public.User.first({ username: input.username });
   if (existing) {
-    if (existing.role !== "ADMIN") throw new Error("ADMIN_USERNAME appartient déjà à un compte non administrateur.");
-    console.log("Le compte administrateur existe déjà.");
+    if (existing.role !== "SUPERADMIN") throw new Error("ADMIN_USERNAME appartient déjà à un compte qui n'est pas superadmin.");
+    console.log("Le compte superadmin existe déjà.");
     return;
   }
 
@@ -21,9 +21,9 @@ async function main() {
     name: input.name,
     username: input.username,
     passwordHash: await hashPassword(input.password),
-    role: "ADMIN",
+    role: "SUPERADMIN",
   });
-  console.log("Compte administrateur créé.");
+  console.log("Compte superadmin créé.");
 }
 
 main()

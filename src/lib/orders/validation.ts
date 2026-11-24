@@ -48,6 +48,8 @@ export const createOrderSchema = z
     customerPhone,
     wilaya,
     commune,
+    // Required only when a superadmin or order manager creates an order on behalf of a commercial.
+    commercialId: z.coerce.number().int().positive().optional(),
     reductionType: z.enum(["PERCENTAGE", "FIXED"]).nullable().optional(),
     reductionValue: z.coerce
       .number()
