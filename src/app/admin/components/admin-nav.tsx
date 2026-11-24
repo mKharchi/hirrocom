@@ -4,16 +4,33 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
+import { ROLE_LABELS } from "@/lib/auth/permissions";
+import type { SafeUser } from "@/lib/auth/types";
 
-const links = [
-  { href: "/admin/utilisateurs", label: "Utilisateurs", icon: "U" },
-  { href: "/admin/produits", label: "Produits", icon: "P" },
-  { href: "/admin/commandes", label: "Commandes", icon: "C" },
-];
+type NavLink = { href: string; label: string; icon: string };
 
-export function AdminNav() {
+function buildLinks(user: SafeUser): NavLink[] {
+  const links: NavLink[] = [];
+  if (user.role === "SUPERADMIN") {
+    links.push({ href: "/admin/utilisateurs", label: "Utilisateurs", icon: "U" });
+  }
+  if (user.role === "SUPERADMIN" || user.role === "PRODUCT_MANAGER") {
+    links.push({ href: "/admin/produits", label: "Produits", icon: "P" });
+  }
+  if (
+    user.role === "SUPERADMIN" ||
+    user.role === "ORDER_MANAGER" ||
+    user.role === "STOCK_MANAGER"
+  ) {
+    links.push({ href: "/admin/commandes", label: "Commandes", icon: "C" });
+  }
+  return links;
+}
+
+export function AdminNav({ user }: { user: SafeUser }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const links = buildLinks(user);
 
   return (
     <>
@@ -23,18 +40,28 @@ export function AdminNav() {
       <button type="button" className={`sidebar-backdrop ${isOpen ? "is-visible" : ""}`} aria-label="Fermer le menu" tabIndex={isOpen ? 0 : -1} onClick={() => setIsOpen(false)} />
       <aside className={`app-sidebar ${isOpen ? "is-open" : ""}`} id="admin-navigation">
         <div className="sidebar-top">
-          <Link className="brand-lockup" href="/admin/utilisateurs" onClick={() => setIsOpen(false)}>
+          <Link className="brand-lockup" href={links[0]?.href ?? "/admin/commandes"} onClick={() => setIsOpen(false)}>
             <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
             <span>hirrocom</span>
           </Link>
           <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
         </div>
-        <p className="sidebar-role">Admin</p>
+        <p className="sidebar-role">{ROLE_LABELS[user.role]}</p>
         <div className="sidebar-section-label">Espace de travail</div>
         <nav className="admin-nav" aria-label="Navigation administration">
           {links.map((link) => {
             const isActive = pathname.startsWith(link.href);
-            return <Link key={link.href} href={link.href} className={`admin-nav-link ${isActive ? "admin-nav-link-active" : ""}`} aria-current={isActive ? "page" : undefined} onClick={() => setIsOpen(false)}><span className="nav-icon" aria-hidden="true">{link.icon}</span>{link.label}</Link>;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`admin-nav-link ${isActive ? "admin-nav-link-active" : ""}`}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setIsOpen(false)}
+              >
+                <span className="nav-icon" aria-hidden="true">{link.icon}</span>{link.label}
+              </Link>
+            );
           })}
         </nav>
         <div className="sidebar-bottom"><LogoutButton className="sidebar-logout" /></div>

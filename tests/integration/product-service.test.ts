@@ -26,7 +26,7 @@ describe("product service database operations", () => {
       name: "Admin",
       username: "admin",
       passwordHash: await hashPassword("un-mot-de-passe-solide"),
-      role: "ADMIN",
+      role: "SUPERADMIN",
     });
 
     const created = await createProduct(
@@ -65,7 +65,7 @@ describe("product service database operations", () => {
       name: "Admin",
       username: "admin",
       passwordHash: await hashPassword("un-mot-de-passe-solide"),
-      role: "ADMIN",
+      role: "SUPERADMIN",
     });
 
     await createProduct(
@@ -97,7 +97,7 @@ describe("product service database operations", () => {
       name: "Admin",
       username: "admin",
       passwordHash: await hashPassword("un-mot-de-passe-solide"),
-      role: "ADMIN",
+      role: "SUPERADMIN",
     });
 
     await createProduct({ id: 1, name: "Chocolat Noir", price: "250.00", isAvailable: true }, admin.id);

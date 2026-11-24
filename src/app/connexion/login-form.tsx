@@ -33,7 +33,9 @@ export function LoginForm() {
       setError(payload?.error?.message ?? "Impossible de vous connecter.");
       return;
     }
-    router.push(homePathFor(payload.data.role as UserRole));
+    const role = payload?.data?.role as UserRole | undefined;
+    const destination = role ? homePathFor(role) : "/connexion";
+    router.push(destination);
     router.refresh();
   }
 

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SafeUser } from "@/lib/auth/types";
-import type { OrderStatus, SafeOrder } from "@/lib/orders/types";
+import type { UserRole } from "@/lib/auth/types";
+import type { SafeOrder } from "@/lib/orders/types";
+import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
 
 type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
   createdAt: string;
@@ -27,6 +29,8 @@ type OrderFilters = {
 type ConfirmState =
   | { kind: "cancel"; order: OrderView }
   | { kind: "ship"; order: OrderView }
+  | { kind: "prepare"; order: OrderView }
+  | { kind: "ready"; order: OrderView }
   | { kind: "ship-ready" };
 
 const EMPTY_FILTERS: OrderFilters = {
@@ -39,59 +43,6 @@ const EMPTY_FILTERS: OrderFilters = {
 };
 
 const PAGE_SIZE = 50;
-
-const STATUS_ORDER: OrderStatus[] = [
-  "CONFIRMED",
-  "PREPARING",
-  "READY",
-  "SHIPPED",
-  "DELIVERED",
-  "CANCELLED",
-];
-
-const STATUS_META: Record<
-  OrderStatus,
-  { label: string; background: string; color: string; border: string }
-> = {
-  CONFIRMED: {
-    label: "Confirmée",
-    background: "#e8eef8",
-    color: "#2854c5",
-    border: "#c6d5f1",
-  },
-  PREPARING: {
-    label: "En préparation",
-    background: "#fff4e0",
-    color: "#b25e09",
-    border: "#f5d9a8",
-  },
-  READY: {
-    label: "Prête",
-    background: "#e6f8ee",
-    color: "#087443",
-    border: "#b7ebd0",
-  },
-  SHIPPED: {
-    label: "Expédiée",
-    background: "#eef0ff",
-    color: "#4034a8",
-    border: "#cfd3f5",
-  },
-  DELIVERED: {
-    label: "Livrée",
-    background: "#e6f7f7",
-    color: "#0b6b6b",
-    border: "#b6e4e4",
-  },
-  CANCELLED: {
-    label: "Annulée",
-    background: "#f2f4f7",
-    color: "#667085",
-    border: "#d0d5dd",
-  },
-};
-
-const CANCELLABLE_STATUSES: OrderStatus[] = ["CONFIRMED", "PREPARING", "READY"];
 
 const inputStyle = { margin: 0 } as const;
 
@@ -210,10 +161,18 @@ export function AdminOrdersPanel({
   initialOrders,
   initialNextCursor,
   commercials,
+  userRole,
+  canCreateOrder,
+  canExport,
+  canBulkShip,
 }: {
   initialOrders: SafeOrder[];
   initialNextCursor: number | null;
   commercials: SafeUser[];
+  userRole: UserRole;
+  canCreateOrder: boolean;
+  canExport: boolean;
+  canBulkShip: boolean;
 }) {
   const router = useRouter();
 
@@ -229,6 +188,9 @@ export function AdminOrdersPanel({
   const [actionError, setActionError] = useState("");
   const [bulkSummary, setBulkSummary] = useState("");
   const [exporting, setExporting] = useState(false);
+
+  // Order creation form state
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   async function loadOrders(filters: OrderFilters, cursor?: number) {
     setLoading(true);
@@ -272,24 +234,40 @@ export function AdminOrdersPanel({
     void loadOrders(next);
   }
 
-  async function runTransition(orderId: number, action: "cancel" | "ship") {
+  async function runStatusTransition(orderId: number, action: "cancel" | "ship" | "prepare" | "ready") {
     setActionPending(true);
     setActionError("");
     try {
-      const response = await fetch(`/api/v1/orders/${orderId}/${action}`, {
+      const statusMap = {
+        prepare: "PREPARING",
+        ready: "READY",
+        ship: "SHIPPED",
+        cancel: "CANCELLED",
+      };
+      const url = action === "cancel" || action === "ship"
+        ? `/api/v1/orders/${orderId}/${action}`
+        : `/api/v1/orders/${orderId}/status`;
+      const body = (action === "prepare" || action === "ready")
+        ? JSON.stringify({ status: statusMap[action] })
+        : undefined;
+
+      const response = await fetch(url, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        body,
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setActionError(
-          readErrorMessage(
-            payload,
-            action === "cancel"
-              ? "La commande n'a pas pu être annulée."
-              : "La commande n'a pas pu être expédiée."
-          )
-        );
+        const fallback =
+          action === "cancel" ? "La commande n'a pas pu être annulée." :
+          action === "ship" ? "La commande n'a pas pu être expédiée." :
+          action === "prepare" ? "La commande n'a pas pu passer en préparation." :
+          "La commande n'a pas pu être marquée prête.";
+        setActionError(readErrorMessage(payload, fallback));
+        // On 409, reload authoritative state
+        if (response.status === 409) {
+          await loadOrders(filters);
+        }
         return;
       }
 
@@ -300,9 +278,10 @@ export function AdminOrdersPanel({
         setOrders((prev) => prev.map((order) => (order.id === updated.id ? updated : order)));
       }
       setBulkSummary(
-        action === "cancel"
-          ? `Commande #${orderId} annulée.`
-          : `Commande #${orderId} expédiée.`
+        action === "cancel" ? `Commande #${orderId} annulée.` :
+        action === "ship" ? `Commande #${orderId} expédiée.` :
+        action === "prepare" ? `Commande #${orderId} en préparation.` :
+        `Commande #${orderId} prête.`
       );
       await loadOrders(filters);
       router.refresh();
@@ -362,48 +341,11 @@ export function AdminOrdersPanel({
     window.setTimeout(() => setExporting(false), 1500);
   }
 
-  function askCancel(order: OrderView) {
+  function askConfirm(state: ConfirmState) {
     setDetailOrder(null);
     setActionError("");
-    setConfirmState({ kind: "cancel", order });
+    setConfirmState(state);
   }
-
-  function askShip(order: OrderView) {
-    setDetailOrder(null);
-    setActionError("");
-    setConfirmState({ kind: "ship", order });
-  }
-
-  function askBulkShip() {
-    setDetailOrder(null);
-    setActionError("");
-    setBulkSummary("");
-    setConfirmState({ kind: "ship-ready" });
-  }
-
-  const visibleOrders = orders;
-  const hasFilters = Object.values(filters).some((value) => value !== "");
-
-  const confirmTitle =
-    confirmState?.kind === "cancel"
-      ? `Annuler la commande #${confirmState.order.id} ?`
-      : confirmState?.kind === "ship"
-        ? `Expédier la commande #${confirmState.order.id} ?`
-        : "Expédier toutes les commandes prêtes ?";
-
-  const confirmMessage =
-    confirmState?.kind === "cancel"
-      ? "La commande passera au statut « Annulée ». Cette action est définitive."
-      : confirmState?.kind === "ship"
-        ? "La commande sera marquée comme remise au transporteur."
-        : "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
-
-  const confirmLabel =
-    confirmState?.kind === "cancel"
-      ? "Confirmer l'annulation"
-      : confirmState?.kind === "ship"
-        ? "Confirmer l'expédition"
-        : "Expédier les commandes prêtes";
 
   function confirmAction() {
     if (!confirmState) return;
@@ -411,8 +353,32 @@ export function AdminOrdersPanel({
       void runBulkShip();
       return;
     }
-    void runTransition(confirmState.order.id, confirmState.kind);
+    void runStatusTransition(confirmState.order.id, confirmState.kind);
   }
+
+  const visibleOrders = orders;
+  const hasFilters = Object.values(filters).some((value) => value !== "");
+
+  const confirmTitle =
+    confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
+    confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
+    confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
+    confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
+    "Expédier toutes les commandes prêtes ?";
+
+  const confirmMessage =
+    confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
+    confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
+    confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
+    confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
+    "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
+
+  const confirmLabel =
+    confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
+    confirmState?.kind === "ship" ? "Confirmer l'expédition" :
+    confirmState?.kind === "prepare" ? "Mettre en préparation" :
+    confirmState?.kind === "ready" ? "Marquer prête" :
+    "Expédier les commandes prêtes";
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
@@ -434,23 +400,36 @@ export function AdminOrdersPanel({
             </p>
           </div>
           <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={askBulkShip}
-              disabled={actionPending || loading}
-              style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
-            >
-              Expédier toutes les commandes prêtes
-            </button>
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={handleExport}
-              disabled={exporting || loading}
-              style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
-            >
-              {exporting ? "Préparation de l'export…" : "Exporter (XLS)"}
-            </button>
+            {canCreateOrder ? (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(true)}
+                style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
+              >
+                + Nouvelle commande
+              </button>
+            ) : null}
+            {canBulkShip ? (
+              <button
+                type="button"
+                onClick={() => askConfirm({ kind: "ship-ready" })}
+                disabled={actionPending || loading}
+                style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
+              >
+                Expédier toutes les commandes prêtes
+              </button>
+            ) : null}
+            {canExport ? (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={handleExport}
+                disabled={exporting || loading}
+                style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
+              >
+                {exporting ? "Préparation de l'export…" : "Exporter (XLS)"}
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -660,11 +639,29 @@ export function AdminOrdersPanel({
                             >
                               Détail
                             </button>
+                            {order.status === "CONFIRMED" ? (
+                              <button
+                                type="button"
+                                style={smallButtonStyle}
+                                onClick={() => askConfirm({ kind: "prepare", order })}
+                              >
+                                Préparer
+                              </button>
+                            ) : null}
+                            {order.status === "PREPARING" ? (
+                              <button
+                                type="button"
+                                style={{ ...smallButtonStyle, background: "#087443", color: "#fff" }}
+                                onClick={() => askConfirm({ kind: "ready", order })}
+                              >
+                                Prête
+                              </button>
+                            ) : null}
                             {order.status === "READY" ? (
                               <button
                                 type="button"
                                 style={smallButtonStyle}
-                                onClick={() => askShip(order)}
+                                onClick={() => askConfirm({ kind: "ship", order })}
                               >
                                 Expédier
                               </button>
@@ -674,7 +671,7 @@ export function AdminOrdersPanel({
                                 type="button"
                                 className="button-secondary"
                                 style={smallButtonStyle}
-                                onClick={() => askCancel(order)}
+                                onClick={() => askConfirm({ kind: "cancel", order })}
                               >
                                 Annuler
                               </button>
@@ -758,11 +755,30 @@ export function AdminOrdersPanel({
                       >
                         Détail
                       </button>
+                      {order.status === "CONFIRMED" ? (
+                        <button
+                          type="button"
+                          className="table-card-btn"
+                          onClick={() => askConfirm({ kind: "prepare", order })}
+                        >
+                          Préparer
+                        </button>
+                      ) : null}
+                      {order.status === "PREPARING" ? (
+                        <button
+                          type="button"
+                          className="table-card-btn"
+                          style={{ background: "#087443", color: "#fff" }}
+                          onClick={() => askConfirm({ kind: "ready", order })}
+                        >
+                          Prête
+                        </button>
+                      ) : null}
                       {order.status === "READY" ? (
                         <button
                           type="button"
                           className="table-card-btn"
-                          onClick={() => askShip(order)}
+                          onClick={() => askConfirm({ kind: "ship", order })}
                         >
                           Expédier
                         </button>
@@ -771,7 +787,7 @@ export function AdminOrdersPanel({
                         <button
                           type="button"
                           className="button-secondary table-card-btn"
-                          onClick={() => askCancel(order)}
+                          onClick={() => askConfirm({ kind: "cancel", order })}
                         >
                           Annuler
                         </button>
@@ -798,6 +814,7 @@ export function AdminOrdersPanel({
         ) : null}
       </section>
 
+      {/* Detail Modal */}
       {detailOrder ? (
         <div style={overlayStyle} role="presentation" onClick={() => setDetailOrder(null)}>
           <div
@@ -877,7 +894,6 @@ export function AdminOrdersPanel({
             </div>
 
             <div className="responsive-table-container" style={{ marginTop: "1.3rem" }}>
-              {/* Desktop Table View */}
               <div className="table-desktop-view table-wrap">
                 <table>
                   <thead>
@@ -931,55 +947,6 @@ export function AdminOrdersPanel({
                   </tfoot>
                 </table>
               </div>
-
-              {/* Cards View (Mobile / Narrow screens) */}
-              <div className="table-cards-view">
-                {detailOrder.items.map((item) => (
-                  <div key={item.id} className="table-card" style={{ padding: ".85rem 1rem" }}>
-                    <div className="table-card-header" style={{ marginBottom: 0 }}>
-                      <div className="table-card-title-group">
-                        <span className="table-card-id">#{item.productId}</span>
-                        <strong style={{ fontSize: "1rem" }}>{item.productName}</strong>
-                      </div>
-                      <span className="table-card-price">
-                        {formatMoney(String(Number(item.unitPrice) * item.quantity))}
-                      </span>
-                    </div>
-                    <div className="table-card-grid" style={{ gridTemplateColumns: "1fr 1fr", padding: ".55rem .75rem" }}>
-                      <div className="table-card-field">
-                        <span className="table-card-label">Quantité</span>
-                        <span className="table-card-value">× {item.quantity}</span>
-                      </div>
-                      <div className="table-card-field">
-                        <span className="table-card-label">Prix unitaire</span>
-                        <span className="table-card-value">{formatMoney(item.unitPrice)}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {/* Recap card for totals on mobile */}
-                <div className="table-card" style={{ background: "#fafaf8", padding: ".9rem 1rem" }}>
-                  {Number(detailOrder.reductionAmount) > 0 ? (
-                    <div style={{ display: "grid", gap: ".4rem", marginBottom: ".6rem" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between" }}>
-                        <span className="muted">Sous-total</span>
-                        <span>{formatMoney(detailOrder.subtotalAmount)}</span>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", color: "var(--danger, #dc2626)" }}>
-                        <span>Réduction {detailOrder.reductionType === "PERCENTAGE" && detailOrder.reductionValue ? `(${Number(detailOrder.reductionValue)}%)` : ""}</span>
-                        <span style={{ fontWeight: 600 }}>−{formatMoney(detailOrder.reductionAmount)}</span>
-                      </div>
-                    </div>
-                  ) : null}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border)", paddingTop: ".6rem" }}>
-                    <strong style={{ fontSize: "1.05rem" }}>Total commande</strong>
-                    <strong style={{ fontSize: "1.15rem", color: "var(--brand)" }}>
-                      {formatMoney(detailOrder.totalAmount)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {actionError ? (
@@ -989,8 +956,18 @@ export function AdminOrdersPanel({
             ) : null}
 
             <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", marginTop: "1.3rem" }}>
+              {detailOrder.status === "CONFIRMED" ? (
+                <button type="button" onClick={() => askConfirm({ kind: "prepare", order: detailOrder })}>
+                  Mettre en préparation
+                </button>
+              ) : null}
+              {detailOrder.status === "PREPARING" ? (
+                <button type="button" style={{ background: "#087443", color: "#fff" }} onClick={() => askConfirm({ kind: "ready", order: detailOrder })}>
+                  Marquer prête
+                </button>
+              ) : null}
               {detailOrder.status === "READY" ? (
-                <button type="button" onClick={() => askShip(detailOrder)}>
+                <button type="button" onClick={() => askConfirm({ kind: "ship", order: detailOrder })}>
                   Expédier la commande
                 </button>
               ) : null}
@@ -998,7 +975,7 @@ export function AdminOrdersPanel({
                 <button
                   type="button"
                   className="button-secondary"
-                  onClick={() => askCancel(detailOrder)}
+                  onClick={() => askConfirm({ kind: "cancel", order: detailOrder })}
                 >
                   Annuler la commande
                 </button>
@@ -1012,6 +989,7 @@ export function AdminOrdersPanel({
         </div>
       ) : null}
 
+      {/* Confirm Modal */}
       {confirmState ? (
         <div style={overlayStyle} role="presentation">
           <div
@@ -1043,7 +1021,184 @@ export function AdminOrdersPanel({
           </div>
         </div>
       ) : null}
+
+      {/* Order creation placeholder (shown when canCreateOrder) */}
+      {showCreateForm ? (
+        <div style={overlayStyle} role="presentation" onClick={() => setShowCreateForm(false)}>
+          <div
+            style={{ ...modalStyle, maxWidth: "520px" }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-create-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="order-create-title">Nouvelle commande</h2>
+            <p className="muted">Utilisez le catalogue produits et le formulaire de commande pour créer une commande au nom d&apos;un commercial.</p>
+            <ManagerOrderCreateForm
+              commercials={commercials}
+              userRole={userRole}
+              onSuccess={() => {
+                setShowCreateForm(false);
+                void loadOrders(filters);
+                router.refresh();
+              }}
+              onCancel={() => setShowCreateForm(false)}
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+// Inline order creation form for managers
+function ManagerOrderCreateForm({
+  commercials,
+  userRole,
+  onSuccess,
+  onCancel,
+}: {
+  commercials: SafeUser[];
+  userRole: UserRole;
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [products, setProducts] = useState<{ id: number; name: string; price: string }[]>([]);
+  const [productsLoaded, setProductsLoaded] = useState(false);
+  const [items, setItems] = useState<{ productId: number; quantity: number }[]>([]);
+  const [commercialId, setCommercialId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [wilaya, setWilaya] = useState("");
+  const [commune, setCommune] = useState("");
+
+  async function loadProducts() {
+    if (productsLoaded) return;
+    const res = await fetch("/api/v1/products?limit=200", { cache: "no-store" });
+    const payload = await res.json().catch(() => null);
+    if (res.ok && Array.isArray(payload?.data)) {
+      setProducts(payload.data.filter((p: { isAvailable: boolean }) => p.isAvailable));
+    }
+    setProductsLoaded(true);
+  }
+
+  function addItem(productId: number) {
+    setItems((prev) => {
+      const existing = prev.find((i) => i.productId === productId);
+      if (existing) return prev.map((i) => i.productId === productId ? { ...i, quantity: i.quantity + 1 } : i);
+      return [...prev, { productId, quantity: 1 }];
+    });
+  }
+
+  function removeItem(productId: number) {
+    setItems((prev) => prev.filter((i) => i.productId !== productId));
+  }
+
+  function updateQty(productId: number, qty: number) {
+    if (qty < 1) { removeItem(productId); return; }
+    setItems((prev) => prev.map((i) => i.productId === productId ? { ...i, quantity: qty } : i));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!commercialId && userRole !== "COMMERCIAL") {
+      setError("Veuillez sélectionner un commercial responsable.");
+      return;
+    }
+    if (items.length === 0) {
+      setError("Ajoutez au moins un produit.");
+      return;
+    }
+    setPending(true);
+    setError("");
+    const body: Record<string, unknown> = {
+      items,
+      customerName,
+      customerPhone,
+      wilaya,
+      commune,
+      commercialId: commercialId ? Number(commercialId) : undefined,
+    };
+    const res = await fetch("/api/v1/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = await res.json().catch(() => null);
+    setPending(false);
+    if (!res.ok) {
+      setError(payload?.error?.message ?? "La commande n'a pas pu être créée.");
+      return;
+    }
+    onSuccess();
+  }
+
+  return (
+    <form className="stack" style={{ gap: "1rem", marginTop: "1rem" }} onSubmit={handleSubmit}>
+      <label>
+        Commercial responsable
+        <select
+          value={commercialId}
+          onChange={(e) => setCommercialId(e.target.value)}
+          required
+          style={{ width: "100%", marginTop: ".35rem", padding: ".7rem .75rem", border: "1px solid var(--border)", borderRadius: "8px", background: "white", font: "inherit" }}
+        >
+          <option value="">— Sélectionner un commercial —</option>
+          {commercials.map((c) => (
+            <option key={c.id} value={c.id}>{c.name} (@{c.username})</option>
+          ))}
+        </select>
+      </label>
+      <label>Nom du client<input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required minLength={2} /></label>
+      <label>Téléphone<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} required /></label>
+      <label>Wilaya<input value={wilaya} onChange={(e) => setWilaya(e.target.value)} required /></label>
+      <label>Commune<input value={commune} onChange={(e) => setCommune(e.target.value)} required /></label>
+
+      <div>
+        <button type="button" className="button-secondary" style={{ fontSize: ".85rem", marginBottom: ".6rem" }} onClick={loadProducts}>
+          {productsLoaded ? "Produits chargés" : "Charger les produits"}
+        </button>
+        {products.length > 0 ? (
+          <div style={{ maxHeight: "200px", overflowY: "auto", border: "1px solid var(--border)", borderRadius: "8px", padding: ".5rem" }}>
+            {products.map((p) => {
+              const item = items.find((i) => i.productId === p.id);
+              return (
+                <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: ".3rem .5rem", gap: ".5rem" }}>
+                  <span style={{ flex: 1 }}>{p.name} <span className="muted" style={{ fontSize: ".8rem" }}>{p.price} DA</span></span>
+                  {item ? (
+                    <div style={{ display: "flex", gap: ".3rem", alignItems: "center" }}>
+                      <button type="button" onClick={() => updateQty(p.id, item.quantity - 1)} style={{ padding: ".2rem .5rem" }}>−</button>
+                      <span>{item.quantity}</span>
+                      <button type="button" onClick={() => updateQty(p.id, item.quantity + 1)} style={{ padding: ".2rem .5rem" }}>+</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => addItem(p.id)} style={{ padding: ".2rem .6rem", fontSize: ".8rem" }}>Ajouter</button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
+      {items.length > 0 ? (
+        <div style={{ padding: ".5rem .75rem", background: "#f5f7ff", borderRadius: "8px", fontSize: ".85rem" }}>
+          <strong>Articles sélectionnés :</strong>{" "}
+          {items.map((i) => {
+            const p = products.find((pr) => pr.id === i.productId);
+            return p ? `${p.name} ×${i.quantity}` : `#${i.productId} ×${i.quantity}`;
+          }).join(", ")}
+        </div>
+      ) : null}
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      <div style={{ display: "flex", gap: ".6rem", marginTop: ".5rem" }}>
+        <button type="submit" disabled={pending}>{pending ? "Création…" : "Créer la commande"}</button>
+        <button type="button" className="button-secondary" onClick={onCancel}>Annuler</button>
+      </div>
+    </form>
   );
 }
 

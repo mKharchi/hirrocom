@@ -2,6 +2,8 @@ import { or } from "@prisma/orm-postgres/orm-client";
 import { db } from "@/prisma/db";
 import type { SafeOrder, SafeOrderItem, SafeOrderUser } from "./types";
 import { createOrderSchema, type CreateOrderInput } from "./validation";
+import type { UserRole } from "@/lib/auth/types";
+import { canCancelOrders } from "@/lib/auth/permissions";
 
 type OrderRow = {
   id: number;
@@ -265,45 +267,93 @@ export type TransitionResult =
   | { ok: true; order: SafeOrder }
   | { ok: false; reason: "not_found" | "conflict" | "forbidden" };
 
+type Actor = { id: number; role: UserRole };
+
 async function reloadOrder(id: number): Promise<SafeOrder> {
   const order = await withOrderIncludes(db.orm.public.Order.where({ id })).first();
   return toSafeOrder(order as OrderRow);
 }
 
+async function recordHistory(
+  orderId: number,
+  actorId: number,
+  previousStatus: SafeOrder["status"],
+  nextStatus: SafeOrder["status"]
+) {
+  await db.orm.public.OrderStatusHistory.create({
+    orderId,
+    actorId,
+    previousStatus,
+    nextStatus,
+  });
+}
+
+/**
+ * Transition CONFIRMED → PREPARING and assign the preparer.
+ * Managers (SUPERADMIN, ORDER_MANAGER, STOCK_MANAGER) may claim any order;
+ * the actorId is recorded as the preparer.
+ */
 export async function claimOrder(
   orderId: number,
-  commercialId: number
+  actorId: number
 ): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
 
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.eq("CONFIRMED"))
-    .updateAndCount({ status: "PREPARING", preparedById: commercialId });
+    .updateAndCount({ status: "PREPARING", preparedById: actorId });
 
   if (count === 0) return { ok: false, reason: "conflict" };
+  await recordHistory(orderId, actorId, "CONFIRMED", "PREPARING");
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function markOrderReady(orderId: number): Promise<TransitionResult> {
+/**
+ * Transition PREPARING → READY.
+ * Only the assigned preparer (preparedById) may mark the order ready.
+ */
+export async function markOrderReady(
+  orderId: number,
+  actorId: number
+): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
+
+  if (existing.preparedById !== actorId) return { ok: false, reason: "forbidden" };
 
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.eq("PREPARING"))
     .updateAndCount({ status: "READY" });
 
   if (count === 0) return { ok: false, reason: "conflict" };
+  await recordHistory(orderId, actorId, "PREPARING", "READY");
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function cancelOrder(orderId: number): Promise<TransitionResult> {
+/**
+ * Cancel an order. Managers (canCancelOrders) may cancel CONFIRMED, PREPARING, or READY.
+ * Commercials may only cancel CONFIRMED orders they own.
+ */
+export async function cancelOrder(
+  orderId: number,
+  actor: Actor
+): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
 
-  const cancellableStatuses: SafeOrder["status"][] = ["CONFIRMED", "PREPARING", "READY"];
-  if (!cancellableStatuses.includes(existing.status)) {
-    return { ok: false, reason: "conflict" };
+  const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
+
+  if (!isManager) {
+    // Commercial: only their own CONFIRMED order
+    if (actor.role !== "COMMERCIAL") return { ok: false, reason: "forbidden" };
+    if (existing.commercialId !== actor.id) return { ok: false, reason: "forbidden" };
+    if (existing.status !== "CONFIRMED") return { ok: false, reason: "forbidden" };
+  } else {
+    const cancellableStatuses: SafeOrder["status"][] = ["CONFIRMED", "PREPARING", "READY"];
+    if (!cancellableStatuses.includes(existing.status)) {
+      return { ok: false, reason: "conflict" };
+    }
   }
 
   const count = await db.orm.public.Order.where({ id: orderId })
@@ -311,10 +361,11 @@ export async function cancelOrder(orderId: number): Promise<TransitionResult> {
     .updateAndCount({ status: "CANCELLED" });
 
   if (count === 0) return { ok: false, reason: "conflict" };
+  await recordHistory(orderId, actor.id, existing.status, "CANCELLED");
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function shipOrder(orderId: number): Promise<TransitionResult> {
+export async function shipOrder(orderId: number, actorId?: number): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
 
@@ -323,10 +374,13 @@ export async function shipOrder(orderId: number): Promise<TransitionResult> {
     .updateAndCount({ status: "SHIPPED" });
 
   if (count === 0) return { ok: false, reason: "conflict" };
+  if (actorId !== undefined) {
+    await recordHistory(orderId, actorId, "READY", "SHIPPED");
+  }
   return { ok: true, order: await reloadOrder(orderId) };
 }
 
-export async function shipAllReadyOrders(): Promise<{
+export async function shipAllReadyOrders(actorId?: number): Promise<{
   shippedIds: number[];
   count: number;
 }> {
@@ -339,7 +393,17 @@ export async function shipAllReadyOrders(): Promise<{
       const count = await tx.orm.public.Order.where({ id: order.id })
         .where((o) => o.status.eq("READY"))
         .updateAndCount({ status: "SHIPPED" });
-      if (count === 1) shippedIds.push(order.id);
+      if (count === 1) {
+        shippedIds.push(order.id);
+        if (actorId !== undefined) {
+          await db.orm.public.OrderStatusHistory.create({
+            orderId: order.id,
+            actorId,
+            previousStatus: "READY",
+            nextStatus: "SHIPPED",
+          });
+        }
+      }
     }
 
     return { shippedIds, count: shippedIds.length };

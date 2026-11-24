@@ -26,7 +26,7 @@ async function cleanDatabase() {
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
 }
 
-async function createUser(role: "ADMIN" | "COMMERCIAL", username: string, name: string) {
+async function createUser(role: "SUPERADMIN" | "ORDER_MANAGER" | "STOCK_MANAGER" | "COMMERCIAL", username: string, name: string) {
   return db.orm.public.User.create({
     name,
     username,
@@ -98,7 +98,7 @@ beforeEach(cleanDatabase);
 
 describe("order creation snapshots and totals", () => {
   it("snapshots product name and unit price and computes the total server-side", async () => {
-    const admin = await createUser("ADMIN", "admin", "Administrateur");
+    const admin = await createUser("SUPERADMIN", "admin", "Administrateur");
     const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");
     await createProduct(1001, "Café Arabica 250g", "600.00", true, admin.id);
     await createProduct(1002, "Thé Vert 100g", "550.50", true, admin.id);
@@ -508,7 +508,7 @@ describe("cancellation permissions", () => {
   });
 
   it("lets an admin cancel CONFIRMED, PREPARING and READY orders", async () => {
-    const admin = await createUser("ADMIN", "admin", "Admin");
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
 
@@ -521,7 +521,7 @@ describe("cancellation permissions", () => {
         await markOrderReady(order.id, commercial.id);
       }
 
-      const result = await cancelOrder(order.id, { id: admin.id, role: "ADMIN" });
+      const result = await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" });
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.order.status).toBe("CANCELLED");
@@ -529,28 +529,28 @@ describe("cancellation permissions", () => {
   });
 
   it("refuses to cancel an already shipped or cancelled order", async () => {
-    const admin = await createUser("ADMIN", "admin", "Admin");
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
     const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
 
-    expect((await cancelOrder(order.id, { id: admin.id, role: "ADMIN" })).ok).toBe(true);
-    expect(await cancelOrder(order.id, { id: admin.id, role: "ADMIN" })).toEqual({
+    expect((await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" })).ok).toBe(true);
+    expect(await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" })).toEqual({
       ok: false,
       reason: "conflict",
     });
 
     const shipped = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
     await setStatus(shipped.id, "SHIPPED");
-    expect(await cancelOrder(shipped.id, { id: admin.id, role: "ADMIN" })).toEqual({
+    expect(await cancelOrder(shipped.id, { id: admin.id, role: "SUPERADMIN" })).toEqual({
       ok: false,
       reason: "conflict",
     });
   });
 
   it("returns not_found for an unknown order", async () => {
-    const admin = await createUser("ADMIN", "admin", "Admin");
-    expect(await cancelOrder(999999, { id: admin.id, role: "ADMIN" })).toEqual({
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    expect(await cancelOrder(999999, { id: admin.id, role: "SUPERADMIN" })).toEqual({
       ok: false,
       reason: "not_found",
     });
@@ -559,7 +559,7 @@ describe("cancellation permissions", () => {
 
 describe("shipment handoff", () => {
   it("ships a READY order individually and rejects any other status", async () => {
-    await createUser("ADMIN", "admin", "Admin");
+    await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
 
@@ -673,3 +673,4 @@ describe("export filter logic", () => {
     });
   });
 });
+

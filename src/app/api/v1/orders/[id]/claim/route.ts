@@ -22,6 +22,7 @@ export async function PATCH(_request: Request, { params }: RouteParams) {
 
     const result = await claimOrder(numericId, user.id);
 
+
     if (!result.ok) {
       if (result.reason === "not_found") {
         return apiError(404, "Commande non trouvée.");

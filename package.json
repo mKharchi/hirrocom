@@ -9,7 +9,7 @@
     "lint": "eslint",
     "contract:emit": "prisma contract emit",
     "seed:admin": "tsx scripts/seed-admin.ts",
-    "seed:initial-roles": "tsx scripts/seed-initial-roles.ts", 
+    "seed:initial-roles": "tsx scripts/seed-initial-roles.ts",
     "test": "vitest run --no-api",
     "test:watch": "vitest --no-api",
     "test:integration": "tsx scripts/run-with-test-db.ts --migrate npx vitest run --config vitest.integration.config.ts",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@prisma/orm-postgres": "^8.0.0-rc.24",
+    "@tanstack/react-query": "^5.108.4",
     "algeria-wilayas-communes": "^1.0.0",
     "argon2": "^0.45.2",
     "cloudinary": "^2.11.0",

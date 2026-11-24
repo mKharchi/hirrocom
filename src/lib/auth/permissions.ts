@@ -2,11 +2,15 @@ import { AuthorizationError, type SafeUser, type UserRole } from "./types";
 
 const roleSet = (...roles: UserRole[]) => new Set<UserRole>(roles);
 
+const PRODUCT_READERS = roleSet("SUPERADMIN", "PRODUCT_MANAGER", "ORDER_MANAGER", "COMMERCIAL");
 const PRODUCT_MANAGERS = roleSet("SUPERADMIN", "PRODUCT_MANAGER");
 const ORDER_CREATORS = roleSet("SUPERADMIN", "ORDER_MANAGER", "COMMERCIAL");
 const ORDER_MANAGERS = roleSet("SUPERADMIN", "ORDER_MANAGER", "STOCK_MANAGER");
+const ORDER_CANCELLERS = ORDER_MANAGERS;
+const BULK_SHIPPERS = ORDER_MANAGERS;
 const ALL_ORDERS_READERS = ORDER_MANAGERS;
 const ORDER_EXPORTERS = roleSet("SUPERADMIN", "ORDER_MANAGER");
+const COMMERCIAL_LOOKUP_ALLOWED = roleSet("SUPERADMIN", "ORDER_MANAGER");
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPERADMIN: "Superadmin",
@@ -18,6 +22,10 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export function hasRole(user: SafeUser, roles: ReadonlySet<UserRole>) {
   return roles.has(user.role);
+}
+
+export function canReadProducts(user: SafeUser) {
+  return hasRole(user, PRODUCT_READERS);
 }
 
 export function canManageUsers(user: SafeUser) {
@@ -40,8 +48,20 @@ export function canReadAllOrders(user: SafeUser) {
   return hasRole(user, ALL_ORDERS_READERS);
 }
 
+export function canCancelOrders(user: SafeUser) {
+  return hasRole(user, ORDER_CANCELLERS);
+}
+
+export function canBulkShipOrders(user: SafeUser) {
+  return hasRole(user, BULK_SHIPPERS);
+}
+
 export function canExportOrders(user: SafeUser) {
   return hasRole(user, ORDER_EXPORTERS);
+}
+
+export function canLookupCommercials(user: SafeUser) {
+  return hasRole(user, COMMERCIAL_LOOKUP_ALLOWED);
 }
 
 export function assertCapability(allowed: boolean, message = "Accès refusé") {

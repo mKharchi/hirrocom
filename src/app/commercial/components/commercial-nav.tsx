@@ -4,13 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
+import { ROLE_LABELS } from "@/lib/auth/permissions";
+import type { SafeUser } from "@/lib/auth/types";
 
 const links = [
   { href: "/commercial", label: "Catalogue", icon: "P" },
   { href: "/commercial/commandes", label: "Mes commandes", icon: "C" },
 ];
 
-export function CommercialNav() {
+export function CommercialNav({ user }: { user: SafeUser }) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -23,7 +25,7 @@ export function CommercialNav() {
           <Link className="brand-lockup" href="/commercial" onClick={() => setIsOpen(false)}><span className="brand-mark" aria-hidden="true">h<span>.</span></span><span>hirrocom</span></Link>
           <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
         </div>
-        <p className="sidebar-role">Commercial</p>
+        <p className="sidebar-role">{ROLE_LABELS[user.role]}</p>
         <div className="sidebar-section-label">Espace de travail</div>
         <nav className="admin-nav" aria-label="Navigation commercial">
           {links.map((link) => {

@@ -23,19 +23,20 @@ enum ReductionType {
 }
 
 model User {
-  id              Int       @id @default(autoincrement())
-  username        String    @unique
+  id              Int                  @id @default(autoincrement())
+  username        String               @unique
   passwordHash    String
   name            String
-  role            UserRole  @default(COMMERCIAL)
+  role            UserRole             @default(COMMERCIAL)
   createdById     Int?
-  createdBy       User?     @relation("UserCreator", fields: [createdById], references: [id])
-  usersCreated    User[]    @relation("UserCreator")
-  productsCreated Product[] @relation("ProductCreator")
-  orders          Order[]   @relation("CommercialOrders")
-  ordersPrepared  Order[]   @relation("OrderPreparer")
-  sessions        Session[] @relation("UserSessions")
-  createdAt       DateTime  @default(now()) @onCreate(now())
+  createdBy       User?                @relation("UserCreator", fields: [createdById], references: [id])
+  usersCreated    User[]               @relation("UserCreator")
+  productsCreated Product[]            @relation("ProductCreator")
+  orders          Order[]              @relation("CommercialOrders")
+  ordersPrepared  Order[]              @relation("OrderPreparer")
+  statusActions   OrderStatusHistory[] @relation("StatusActor")
+  sessions        Session[]            @relation("UserSessions")
+  createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 }
 
@@ -60,7 +61,7 @@ model AuthThrottle {
 }
 
 model Product {
-  id          Int         @id 
+  id          Int         @id
   name        String
   pictureUrl  String?
   price       NumericString(10, 2)
@@ -73,13 +74,13 @@ model Product {
 }
 
 model Order {
-  id            Int         @id @default(autoincrement())
-  commercialId  Int
-  commercial    User        @relation("CommercialOrders", fields: [commercialId], references: [id])
-  preparedById  Int?
-  preparedBy    User?       @relation("OrderPreparer", fields: [preparedById], references: [id])
-  customerName  String
-  customerPhone String
+  id              Int                  @id @default(autoincrement())
+  commercialId    Int
+  commercial      User                 @relation("CommercialOrders", fields: [commercialId], references: [id])
+  preparedById    Int?
+  preparedBy      User?                @relation("OrderPreparer", fields: [preparedById], references: [id])
+  customerName    String
+  customerPhone   String
   wilaya          String
   commune         String
   subtotalAmount  NumericString(10, 2)
@@ -87,10 +88,16 @@ model Order {
   reductionValue  NumericString(10, 2)?
   reductionAmount NumericString(10, 2)
   totalAmount     NumericString(10, 2)
-  status          OrderStatus @default(CONFIRMED)
-  items         OrderItem[]
-  createdAt     DateTime    @default(now()) @onCreate(now())
-  updatedAt     temporal.UpdatedAt
+  status          OrderStatus          @default(CONFIRMED)
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  createdAt       DateTime             @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@index([status])
+  @@index([commercialId])
+  @@index([preparedById])
+  @@index([updatedAt])
 }
 
 model OrderItem {
@@ -108,5 +115,15 @@ model OrderItem {
   @@unique([orderId, productId])
 }
 
+model OrderStatusHistory {
+  id             Int         @id @default(autoincrement())
+  orderId        Int
+  order          Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorId        Int
+  actor          User        @relation("StatusActor", fields: [actorId], references: [id])
+  previousStatus OrderStatus
+  nextStatus     OrderStatus
+  createdAt      DateTime    @default(now()) @onCreate(now())
 
-
+  @@index([orderId, createdAt])
+}

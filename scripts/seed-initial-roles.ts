@@ -1,28 +1,57 @@
 import "dotenv/config";
+import { hashPassword } from "../src/lib/auth/password";
 import { db } from "../src/prisma/db";
 
-const INITIAL_SUPERADMINS = ["ishak", "mehdi", "riadh"] as const;
-const INITIAL_STOCK_MANAGER = "nazim";
+type AccountSpec = {
+  username: string;
+  name: string;
+  password: string;
+  role: "SUPERADMIN" | "STOCK_MANAGER";
+};
+
+const ACCOUNTS: AccountSpec[] = [
+  { username: "ishak",  name: "ishak",  password: "123456789000", role: "SUPERADMIN"    },
+  { username: "mehdi",  name: "mehdi",  password: "123456789000", role: "SUPERADMIN"    },
+  { username: "riadh",  name: "riadh",  password: "123456789000", role: "SUPERADMIN"    },
+  { username: "nazim",  name: "nazim",  password: "123456789000", role: "STOCK_MANAGER" },
+];
 
 async function main() {
-  const usernames = [...INITIAL_SUPERADMINS, INITIAL_STOCK_MANAGER];
-  const users = await db.orm.public.User.where((user) => user.username.in(usernames)).all();
-  const usersByUsername = new Map(users.map((user) => [user.username, user]));
-  const missing = usernames.filter((username) => !usersByUsername.has(username));
+  for (const spec of ACCOUNTS) {
+    const existing = await db.orm.public.User.first({ username: spec.username });
 
-  if (missing.length > 0) {
-    throw new Error(`Comptes introuvables: ${missing.join(", ")}. Créez-les avant d'exécuter ce script.`);
+    if (existing) {
+      // Update role if it differs; never downgrade a superadmin to a lesser role.
+      if (existing.role !== spec.role) {
+        await db.orm.public.User.where({ id: existing.id }).update({ role: spec.role });
+        console.log(`Updated role for "${spec.username}" → ${spec.role}`);
+      } else {
+        console.log(`"${spec.username}" already exists with role ${spec.role}, skipping.`);
+      }
+      continue;
+    }
+
+    const passwordHash = await hashPassword(spec.password);
+    await db.orm.public.User.create({
+      username: spec.username,
+      name: spec.name,
+      passwordHash,
+      role: spec.role,
+    });
+    console.log(`Created "${spec.username}" (${spec.role})`);
   }
 
-  for (const username of INITIAL_SUPERADMINS) {
-    const user = usersByUsername.get(username)!;
-    await db.orm.public.User.where({ id: user.id }).update({ role: "SUPERADMIN" });
+  // Verification
+  const usernames = ACCOUNTS.map((a) => a.username);
+  const rows = await db.orm.public.User.where((u) => u.username.in(usernames)).all();
+  const superadmins = rows.filter((u) => u.role === "SUPERADMIN");
+  const stockManagers = rows.filter((u) => u.role === "STOCK_MANAGER");
+
+  console.log(`\nFinal counts: ${superadmins.length} superadmin(s), ${stockManagers.length} stock manager(s).`);
+  if (superadmins.length !== 3 || stockManagers.length !== 1) {
+    throw new Error("Unexpected final role counts — check the database manually.");
   }
-
-  const stockManager = usersByUsername.get(INITIAL_STOCK_MANAGER)!;
-  await db.orm.public.User.where({ id: stockManager.id }).update({ role: "STOCK_MANAGER" });
-
-  console.log("Rôles initiaux configurés: 3 superadmins et 1 gestionnaire stock.");
+  console.log("Seed completed successfully.");
 }
 
 main()

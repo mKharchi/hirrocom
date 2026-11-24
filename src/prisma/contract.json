@@ -16,6 +16,10 @@
       "model": "OrderItem",
       "namespace": "public"
     },
+    "OrderStatusHistory": {
+      "model": "OrderStatusHistory",
+      "namespace": "public"
+    },
     "Product": {
       "model": "Product",
       "namespace": "public"
@@ -374,6 +378,21 @@
                   "model": "User",
                   "namespace": "public"
                 }
+              },
+              "statusHistory": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "OrderStatusHistory",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -560,6 +579,125 @@
               },
               "namespaceId": "public",
               "table": "OrderItem"
+            }
+          },
+          "OrderStatusHistory": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "nextStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "orderId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "previousStatus": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "OrderStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "order": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "nextStatus": {
+                  "column": "nextStatus"
+                },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "previousStatus": {
+                  "column": "previousStatus"
+                }
+              },
+              "namespaceId": "public",
+              "table": "OrderStatusHistory"
             }
           },
           "Product": {
@@ -953,6 +1091,21 @@
                   "namespace": "public"
                 }
               },
+              "statusActions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "OrderStatusHistory",
+                  "namespace": "public"
+                }
+              },
               "usersCreated": {
                 "cardinality": "1:N",
                 "on": {
@@ -1263,6 +1416,22 @@
                   "name": "Order_preparedById_idx_1dcf84f2",
                   "prefix": "Order_preparedById_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "status"
+                  ],
+                  "name": "Order_status_idx_e98638ab",
+                  "prefix": "Order_status_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "updatedAt"
+                  ],
+                  "name": "Order_updatedAt_idx_8c508b31",
+                  "prefix": "Order_updatedAt_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -1405,6 +1574,149 @@
                   ]
                 }
               ]
+            },
+            "OrderStatusHistory": {
+              "checks": [
+                {
+                  "expression": "\"nextStatus\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "OrderStatusHistory_nextStatus_check_f3591938",
+                  "prefix": "OrderStatusHistory_nextStatus_check"
+                },
+                {
+                  "expression": "\"previousStatus\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "OrderStatusHistory_previousStatus_check_32fccffd",
+                  "prefix": "OrderStatusHistory_previousStatus_check"
+                }
+              ],
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "nextStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "orderId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "previousStatus": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OrderStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "OrderStatusHistory_orderId_idx_d284871b"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrderStatusHistory"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "OrderStatusHistory_actorId_idx_a58f6b4b"
+                  },
+                  "source": {
+                    "columns": [
+                      "actorId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrderStatusHistory"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actorId"
+                  ],
+                  "name": "OrderStatusHistory_actorId_idx_a58f6b4b",
+                  "prefix": "OrderStatusHistory_actorId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "orderId",
+                    "createdAt"
+                  ],
+                  "name": "OrderStatusHistory_orderId_createdAt_idx_cf5e070a",
+                  "prefix": "OrderStatusHistory_orderId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "orderId"
+                  ],
+                  "name": "OrderStatusHistory_orderId_idx_d284871b",
+                  "prefix": "OrderStatusHistory_orderId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "Product": {
               "columns": {
@@ -1766,10 +2078,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "908b444cbaa673fa33af60179b5ab9c4c3b9e602c236504629f44fa9df287e6e"
+    "storageHash": "07cce1044f1ee55b5230c6281882308fdf4e96e8e5bab1b4ce2836ef9f263c79"
   },
   "execution": {
-    "executionHash": "9d8b1b1f186cb5154fee774949ce2109635203177700c2232af8992616864737",
+    "executionHash": "f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44",
     "mutations": {
       "defaults": [
         {
@@ -1874,6 +2186,20 @@
           "ref": {
             "entry": "OrderItem",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "OrderStatusHistory",
+            "field": "createdAt",
             "namespace": "public"
           }
         },

@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/service";
+import { homePathFor } from "@/lib/auth/permissions";
 import { LoginForm } from "./login-form";
 
 export default async function ConnexionPage() {
   const user = await getCurrentUser();
-  if (user) redirect(user.role === "ADMIN" ? "/admin/utilisateurs" : "/commercial");
+  if (user) redirect(homePathFor(user.role));
 
   return (
     <main className="auth-page">

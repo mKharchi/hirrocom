@@ -1,0 +1,118 @@
+0 verbose cli C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node.exe C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\bin\npm-cli.js
+1 info using npm@10.9.8
+2 info using node@v22.23.2
+3 silly config load:file:C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\merou\hirrocom\.npmrc
+5 silly config load:file:C:\Users\merou\.npmrc
+6 silly config load:file:C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\etc\npmrc
+7 verbose title npm install @tanstack/react-query
+8 verbose argv "install" "@tanstack/react-query" "--cache" "C:\\Users\\merou\\hirrocom\\npm-cache-tmp" "--no-fund" "--no-audit"
+9 verbose logfile logs-max:10 dir:C:\Users\merou\hirrocom\npm-cache-tmp\_logs\2026-11-24T16_36_41_216Z-
+10 verbose logfile C:\Users\merou\hirrocom\npm-cache-tmp\_logs\2026-11-24T16_36_41_216Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:2197815296 maxSize:549453824 maxEntrySize:274726912
+13 silly idealTree buildDeps
+14 silly fetch manifest @tanstack/react-query@*
+15 silly packumentCache full:https://registry.npmjs.org/@tanstack%2freact-query cache-miss
+16 http fetch GET 200 https://registry.npmjs.org/@tanstack%2freact-query 384ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/@tanstack%2freact-query set size:undefined disposed:false
+18 silly fetch manifest @types/react@^19
+19 silly packumentCache full:https://registry.npmjs.org/@types%2freact cache-miss
+20 http fetch GET 200 https://registry.npmjs.org/@types%2freact 137ms (cache miss)
+21 silly packumentCache full:https://registry.npmjs.org/@types%2freact set size:undefined disposed:false
+22 silly fetch manifest react@19.3.0
+23 silly packumentCache full:https://registry.npmjs.org/react cache-miss
+24 http fetch GET 200 https://registry.npmjs.org/react 193ms (cache miss)
+25 silly packumentCache full:https://registry.npmjs.org/react set size:undefined disposed:false
+26 silly placeDep ROOT @tanstack/react-query@5.108.4 OK for: hirrocom@0.1.0 want: *
+27 silly fetch manifest @tanstack/query-core@5.108.4
+28 silly packumentCache full:https://registry.npmjs.org/@tanstack%2fquery-core cache-miss
+29 http fetch GET 200 https://registry.npmjs.org/@tanstack%2fquery-core 90ms (cache miss)
+30 silly packumentCache full:https://registry.npmjs.org/@tanstack%2fquery-core set size:undefined disposed:false
+31 silly placeDep ROOT @tanstack/query-core@5.108.4 OK for: @tanstack/react-query@5.108.4 want: 5.108.4
+32 silly fetch manifest picomatch@^3 || ^4
+33 silly packumentCache full:https://registry.npmjs.org/picomatch cache-miss
+34 http fetch GET 200 https://registry.npmjs.org/picomatch 57ms (cache miss)
+35 silly packumentCache full:https://registry.npmjs.org/picomatch set size:undefined disposed:false
+36 silly placeDep ROOT picomatch@4.0.7 REPLACE for: fdir@6.5.0 want: ^3 || ^4
+37 silly fetch manifest picomatch@^2.3.1
+38 silly packumentCache full:https://registry.npmjs.org/picomatch cache-miss
+39 http cache https://registry.npmjs.org/picomatch 8ms (cache hit)
+40 silly packumentCache full:https://registry.npmjs.org/picomatch set size:134451 disposed:false
+41 silly placeDep node_modules/micromatch picomatch@2.3.2 OK for: micromatch@4.0.8 want: ^2.3.1
+42 silly fetch manifest @types/node@^22.0.0 || >=24.0.0
+43 silly packumentCache full:https://registry.npmjs.org/@types%2fnode cache-miss
+44 http fetch GET 200 https://registry.npmjs.org/@types%2fnode 244ms (cache miss)
+45 silly packumentCache full:https://registry.npmjs.org/@types%2fnode set size:undefined disposed:false
+46 verbose stack Error: could not resolve
+46 verbose stack     at PlaceDep.failPeerConflict (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\node_modules\@npmcli\arborist\lib\place-dep.js:503:25)
+46 verbose stack     at new PlaceDep (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\node_modules\@npmcli\arborist\lib\place-dep.js:157:21)
+46 verbose stack     at #buildDepStep (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\build-ideal-tree.js:920:18)
+46 verbose stack     at async Arborist.buildIdealTree (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\build-ideal-tree.js:181:7)
+46 verbose stack     at async Promise.all (index 1)
+46 verbose stack     at async Arborist.reify (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\node_modules\@npmcli\arborist\lib\arborist\reify.js:133:5)
+46 verbose stack     at async Install.exec (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\lib\commands\install.js:150:5)
+46 verbose stack     at async Npm.exec (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\lib\npm.js:207:9)
+46 verbose stack     at async module.exports (C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\lib\cli\entry.js:74:5)
+47 error code ERESOLVE
+48 error ERESOLVE could not resolve
+49 error
+50 error While resolving: vitest@5.1.1
+50 error Found: @types/node@20.19.43
+50 error node_modules/@types/node
+50 error   @types/node@"*" from @types/pg@8.20.4
+50 error   node_modules/@types/pg
+50 error     @types/pg@"8.20.4" from @prisma/orm-postgres@8.0.0-rc.24
+50 error     node_modules/@prisma/orm-postgres
+50 error       @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+50 error     @types/pg@"8.20.4" from @prisma/orm-target-postgres@8.0.0-rc.24
+50 error     node_modules/@prisma/orm-target-postgres
+50 error       @prisma/orm-target-postgres@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+50 error       node_modules/@prisma/orm-postgres
+50 error         @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+50 error   peerOptional @types/node@"^20.19.0 || >=22.12.0" from vite@7.3.8
+50 error   node_modules/vite
+50 error     peerOptional vite@"^7.0.0 || ^8.0.0" from alchemy@2.0.0-beta.85
+50 error     node_modules/@prisma/composer/node_modules/alchemy
+50 error       alchemy@"2.0.0-beta.85" from @prisma/composer@0.39.0
+50 error       node_modules/@prisma/composer
+50 error         @prisma/composer@"0.39.0" from @prisma/composer-cli@0.39.0
+50 error         node_modules/@prisma/composer-cli
+50 error     peerOptional vite@"^7.0.0 || ^8.0.0" from alchemy@2.0.0-beta.85
+50 error     node_modules/@prisma/composer-cli/node_modules/alchemy
+50 error       alchemy@"2.0.0-beta.85" from @prisma/composer-cli@0.39.0
+50 error       node_modules/@prisma/composer-cli
+50 error         @prisma/composer-cli@"0.39.0" from prisma@8.0.0-rc.34
+50 error         node_modules/prisma
+50 error     7 more (@prisma/orm-toolchain, @prisma/orm-toolchain, ...)
+50 error   1 more (the root project)
+50 error
+50 error Could not resolve dependency:
+50 error peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.1
+50 error node_modules/vitest
+50 error   dev vitest@"^5.1.1" from the root project
+50 error
+50 error Conflicting peer dependency: @types/node@26.6.6
+50 error node_modules/@types/node
+50 error   peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.1
+50 error   node_modules/vitest
+50 error     dev vitest@"^5.1.1" from the root project
+50 error
+50 error Fix the upstream dependency conflict, or retry
+50 error this command with --force or --legacy-peer-deps
+50 error to accept an incorrect (and potentially broken) dependency resolution.
+51 error
+51 error
+51 error For a full report see:
+51 error C:\Users\merou\hirrocom\npm-cache-tmp\_logs\2026-11-24T16_36_41_216Z-eresolve-report.txt
+52 silly unfinished npm timer reify 1795538201808
+53 silly unfinished npm timer reify:loadTrees 1795538201809
+54 silly unfinished npm timer idealTree:buildDeps 1795538202152
+55 silly unfinished npm timer idealTree:node_modules/vitest 1795538203156
+56 verbose cwd C:\Users\merou\hirrocom
+57 verbose os Windows_NT 10.0.26300
+58 verbose node v22.23.2
+59 verbose npm  v10.9.8
+60 verbose exit 1
+61 verbose code 1
+62 error A complete log of this run can be found in: C:\Users\merou\hirrocom\npm-cache-tmp\_logs\2026-11-24T16_36_41_216Z-debug-0.log

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/app/admin/components/admin-nav";
 import { getCurrentUser, listUsers } from "@/lib/auth/service";
-import { canManageOrders, canManageUsers, homePathFor } from "@/lib/auth/permissions";
+import { canManageOrders, canManageUsers, canCreateOrder, canExportOrders, canBulkShipOrders, homePathFor } from "@/lib/auth/permissions";
 import { listOrders } from "@/lib/orders/service";
 import { AdminOrdersPanel } from "./orders-panel";
 
@@ -16,7 +16,7 @@ export default async function AdminOrdersPage() {
 
   return (
     <div className="app-shell">
-      <AdminNav />
+      <AdminNav user={user} />
       <main className="dashboard">
       <header className="page-header">
         <h1>Commandes</h1>
@@ -25,6 +25,10 @@ export default async function AdminOrdersPage() {
         initialOrders={orders.data}
         initialNextCursor={orders.nextCursor}
         commercials={commercials}
+        userRole={user.role}
+        canCreateOrder={canCreateOrder(user)}
+        canExport={canExportOrders(user)}
+        canBulkShip={canBulkShipOrders(user)}
       />
       </main>
     </div>

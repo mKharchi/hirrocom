@@ -12,7 +12,7 @@ export default async function UsersPage() {
 
   return (
     <div className="app-shell">
-      <AdminNav />
+      <AdminNav user={user} />
       <main className="dashboard">
       <header className="page-header"><h1>Utilisateurs</h1></header>
       <UsersPanel initialUsers={users.data} />

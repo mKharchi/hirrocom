@@ -7,9 +7,9 @@ export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    await requireOrderManager();
+    const user = await requireOrderManager();
 
-    const result = await shipAllReadyOrders();
+    const result = await shipAllReadyOrders(user.id);
 
     return NextResponse.json({ data: result });
   } catch (error) {

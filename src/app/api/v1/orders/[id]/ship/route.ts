@@ -11,7 +11,7 @@ type RouteParams = {
 
 export async function PATCH(_request: Request, { params }: RouteParams) {
   try {
-    await requireOrderManager();
+    const user = await requireOrderManager();
 
     const { id } = await params;
     const numericId = Number(id);
@@ -20,7 +20,7 @@ export async function PATCH(_request: Request, { params }: RouteParams) {
       return apiError(400, "Identifiant de commande invalide.");
     }
 
-    const result = await shipOrder(numericId);
+    const result = await shipOrder(numericId, user.id);
 
     if (!result.ok) {
       if (result.reason === "not_found") {

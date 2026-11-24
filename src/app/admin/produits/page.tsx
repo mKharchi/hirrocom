@@ -14,7 +14,7 @@ export default async function ProductsPage() {
 
   return (
     <div className="app-shell">
-      <AdminNav />
+      <AdminNav user={user} />
       <main className="dashboard">
       <header className="page-header">
         <h1>Catalogue Produits</h1>

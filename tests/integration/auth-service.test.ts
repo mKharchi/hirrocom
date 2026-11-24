@@ -17,16 +17,16 @@ describe("authentication database services", () => {
   beforeEach(cleanDatabase);
 
   it("resolves and revokes a server-side session", async () => {
-    const user = await db.orm.public.User.create({ name: "Admin", username: "admin", passwordHash: await hashPassword("un-mot-de-passe-solide"), role: "ADMIN" });
+    const user = await db.orm.public.User.create({ name: "Admin", username: "admin", passwordHash: await hashPassword("un-mot-de-passe-solide"), role: "SUPERADMIN" });
     const token = await createSession(user.id);
-    await expect(getUserFromSessionToken(token)).resolves.toMatchObject({ id: user.id, role: "ADMIN" });
+    await expect(getUserFromSessionToken(token)).resolves.toMatchObject({ id: user.id, role: "SUPERADMIN" });
     await deleteSession(token);
     await expect(getUserFromSessionToken(token)).resolves.toBeNull();
   });
 
   it("pages users and locks repeated failed login attempts", async () => {
     const hash = await hashPassword("un-mot-de-passe-solide");
-    await db.orm.public.User.create({ name: "Admin", username: "admin", passwordHash: hash, role: "ADMIN" });
+    await db.orm.public.User.create({ name: "Admin", username: "admin", passwordHash: hash, role: "SUPERADMIN" });
     await db.orm.public.User.create({ name: "Commercial", username: "commercial", passwordHash: hash, role: "COMMERCIAL" });
     const page = await listUsers(1);
     expect(page.data).toHaveLength(1);

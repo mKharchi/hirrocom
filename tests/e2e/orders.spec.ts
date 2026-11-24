@@ -32,7 +32,7 @@ test.describe("order workflow API", () => {
       name: "Administrateur",
       username: "admin",
       passwordHash,
-      role: "ADMIN",
+      role: "SUPERADMIN",
     });
     await db.orm.public.User.create({
       name: "Commercial A",
@@ -216,3 +216,4 @@ test.describe("order workflow API", () => {
     }
   });
 });
+

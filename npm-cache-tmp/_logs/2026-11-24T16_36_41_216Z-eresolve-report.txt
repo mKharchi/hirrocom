@@ -1,0 +1,90 @@
+'Log files:
+C:\Users\merou\hirrocom\npm-cache-tmp\_logs\2026-11-24T16_36_41_216Z-debug-0.log
+
+# npm resolution error report
+
+While resolving: vitest@5.1.1
+Found: @types/node@20.19.43
+node_modules/@types/node
+  @types/node@"*" from @types/pg@8.20.4
+  node_modules/@types/pg
+    @types/pg@"8.20.4" from @prisma/orm-postgres@8.0.0-rc.24
+    node_modules/@prisma/orm-postgres
+      @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+    @types/pg@"8.20.4" from @prisma/orm-target-postgres@8.0.0-rc.24
+    node_modules/@prisma/orm-target-postgres
+      @prisma/orm-target-postgres@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+      node_modules/@prisma/orm-postgres
+        @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+  peerOptional @types/node@"^20.19.0 || >=22.12.0" from vite@7.3.8
+  node_modules/vite
+    peerOptional vite@"^7.0.0 || ^8.0.0" from alchemy@2.0.0-beta.85
+    node_modules/@prisma/composer/node_modules/alchemy
+      alchemy@"2.0.0-beta.85" from @prisma/composer@0.39.0
+      node_modules/@prisma/composer
+        @prisma/composer@"0.39.0" from @prisma/composer-cli@0.39.0
+        node_modules/@prisma/composer-cli
+          @prisma/composer-cli@"0.39.0" from prisma@8.0.0-rc.34
+          node_modules/prisma
+            dev prisma@"^8.0.0-rc.34" from the root project
+    peerOptional vite@"^7.0.0 || ^8.0.0" from alchemy@2.0.0-beta.85
+    node_modules/@prisma/composer-cli/node_modules/alchemy
+      alchemy@"2.0.0-beta.85" from @prisma/composer-cli@0.39.0
+      node_modules/@prisma/composer-cli
+        @prisma/composer-cli@"0.39.0" from prisma@8.0.0-rc.34
+        node_modules/prisma
+          dev prisma@"^8.0.0-rc.34" from the root project
+    peerOptional vite@"^7.0.0 || ^8.0.0" from @prisma/orm-toolchain@8.0.0-rc.24
+    node_modules/@prisma/orm-family-sql/node_modules/@prisma/orm-toolchain
+      @prisma/orm-toolchain@"8.0.0-rc.24" from @prisma/orm-family-sql@8.0.0-rc.24
+      node_modules/@prisma/orm-family-sql
+        @prisma/orm-family-sql@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+        node_modules/@prisma/orm-postgres
+          @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+        @prisma/orm-family-sql@"8.0.0-rc.24" from @prisma/orm-target-postgres@8.0.0-rc.24
+        node_modules/@prisma/orm-target-postgres
+          @prisma/orm-target-postgres@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+          node_modules/@prisma/orm-postgres
+            @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+    peerOptional vite@"^7.0.0 || ^8.0.0" from @prisma/orm-toolchain@8.0.0-rc.24
+    node_modules/@prisma/orm-postgres/node_modules/@prisma/orm-toolchain
+      @prisma/orm-toolchain@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+      node_modules/@prisma/orm-postgres
+        @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+    peerOptional vite@"^7.0.0 || ^8.0.0" from @prisma/orm-toolchain@8.0.0-rc.24
+    node_modules/@prisma/orm-target-postgres/node_modules/@prisma/orm-toolchain
+      @prisma/orm-toolchain@"8.0.0-rc.24" from @prisma/orm-target-postgres@8.0.0-rc.24
+      node_modules/@prisma/orm-target-postgres
+        @prisma/orm-target-postgres@"8.0.0-rc.24" from @prisma/orm-postgres@8.0.0-rc.24
+        node_modules/@prisma/orm-postgres
+          @prisma/orm-postgres@"^8.0.0-rc.24" from the root project
+    peerOptional vite@"^6.0.0 || ^7.0.0 || ^8.0.0" from @vitest/mocker@5.1.1
+    node_modules/@vitest/mocker
+      @vitest/mocker@"5.1.1" from vitest@5.1.1
+      node_modules/vitest
+        dev vitest@"^5.1.1" from the root project
+    peerOptional vite@"^7.0.0 || ^8.0.0" from @prisma/orm-toolchain@8.0.0-rc.24
+    node_modules/prisma/node_modules/@prisma/orm-toolchain
+      @prisma/orm-toolchain@"8.0.0-rc.24" from prisma@8.0.0-rc.34
+      node_modules/prisma
+        dev prisma@"^8.0.0-rc.34" from the root project
+    peer vite@"^6.4.0 || ^7.0.0 || ^8.0.0" from vitest@5.1.1
+    node_modules/vitest
+      dev vitest@"^5.1.1" from the root project
+    dev vite@"^7.0.0" from the root project
+  dev @types/node@"^20" from the root project
+
+Could not resolve dependency:
+peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.1
+node_modules/vitest
+  dev vitest@"^5.1.1" from the root project
+
+Conflicting peer dependency: @types/node@26.6.6
+node_modules/@types/node
+  peerOptional @types/node@"^22.0.0 || >=24.0.0" from vitest@5.1.1
+  node_modules/vitest
+    dev vitest@"^5.1.1" from the root project
+
+Fix the upstream dependency conflict, or retry
+this command with --force or --legacy-peer-deps
+to accept an incorrect (and potentially broken) dependency resolution.

@@ -1,0 +1,644 @@
+0 verbose cli C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node.exe C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\bin\npm-cli.js
+1 info using npm@10.9.8
+2 info using node@v22.23.2
+3 silly config load:file:C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\merou\hirrocom\.npmrc
+5 silly config load:file:C:\Users\merou\.npmrc
+6 silly config load:file:C:\Users\merou\AppData\Roaming\Accio\pre-install\bd5ff2c6816a\node\etc\npmrc
+7 verbose title npm install @tanstack/react-query
+8 verbose argv "install" "@tanstack/react-query" "--legacy-peer-deps" "--cache" "C:\\Users\\merou\\hirrocom\\npm-cache-tmp2" "--no-fund" "--no-audit"
+9 verbose logfile logs-max:10 dir:C:\Users\merou\hirrocom\npm-cache-tmp2\_logs\2026-11-24T16_37_12_861Z-
+10 verbose logfile C:\Users\merou\hirrocom\npm-cache-tmp2\_logs\2026-11-24T16_37_12_861Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:2197815296 maxSize:549453824 maxEntrySize:274726912
+13 silly idealTree buildDeps
+14 silly fetch manifest @tanstack/react-query@*
+15 silly packumentCache full:https://registry.npmjs.org/@tanstack%2freact-query cache-miss
+16 http fetch GET 200 https://registry.npmjs.org/@tanstack%2freact-query 385ms (cache miss)
+17 silly packumentCache full:https://registry.npmjs.org/@tanstack%2freact-query set size:undefined disposed:false
+18 silly placeDep ROOT @tanstack/react-query@5.108.4 OK for: hirrocom@0.1.0 want: *
+19 silly fetch manifest @tanstack/query-core@5.108.4
+20 silly packumentCache full:https://registry.npmjs.org/@tanstack%2fquery-core cache-miss
+21 http fetch GET 200 https://registry.npmjs.org/@tanstack%2fquery-core 100ms (cache miss)
+22 silly packumentCache full:https://registry.npmjs.org/@tanstack%2fquery-core set size:undefined disposed:false
+23 silly placeDep ROOT @tanstack/query-core@5.108.4 OK for: @tanstack/react-query@5.108.4 want: 5.108.4
+24 silly reify moves {}
+25 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-win32-arm64-msvc
+26 silly reify mark deleted [
+26 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-win32-arm64-msvc'
+26 silly reify ]
+27 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-linux-x64-musl
+28 silly reify mark deleted [
+28 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-linux-x64-musl'
+28 silly reify ]
+29 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-linux-x64-gnu
+30 silly reify mark deleted [
+30 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-linux-x64-gnu'
+30 silly reify ]
+31 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-linux-arm64-musl
+32 silly reify mark deleted [
+32 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-linux-arm64-musl'
+32 silly reify ]
+33 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-linux-arm64-gnu
+34 silly reify mark deleted [
+34 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-linux-arm64-gnu'
+34 silly reify ]
+35 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-linux-arm-gnueabihf
+36 silly reify mark deleted [
+36 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-linux-arm-gnueabihf'
+36 silly reify ]
+37 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-freebsd-x64
+38 silly reify mark deleted [
+38 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-freebsd-x64'
+38 silly reify ]
+39 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-darwin-x64
+40 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-darwin-x64' ]
+41 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-darwin-arm64
+42 silly reify mark deleted [
+42 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-darwin-arm64'
+42 silly reify ]
+43 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\lightningcss-android-arm64
+44 silly reify mark deleted [
+44 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\lightningcss-android-arm64'
+44 silly reify ]
+45 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\fsevents
+46 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\fsevents' ]
+47 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-win32-ia32-msvc
+48 silly reify mark deleted [
+48 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-win32-ia32-msvc'
+48 silly reify ]
+49 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-win32-arm64-msvc
+50 silly reify mark deleted [
+50 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-win32-arm64-msvc'
+50 silly reify ]
+51 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-openharmony-arm64
+52 silly reify mark deleted [
+52 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-openharmony-arm64'
+52 silly reify ]
+53 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-x64-musl
+54 silly reify mark deleted [
+54 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-x64-musl'
+54 silly reify ]
+55 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-x64-gnu
+56 silly reify mark deleted [
+56 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-x64-gnu'
+56 silly reify ]
+57 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-s390x-gnu
+58 silly reify mark deleted [
+58 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-s390x-gnu'
+58 silly reify ]
+59 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-riscv64-musl
+60 silly reify mark deleted [
+60 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-riscv64-musl'
+60 silly reify ]
+61 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-riscv64-gnu
+62 silly reify mark deleted [
+62 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-riscv64-gnu'
+62 silly reify ]
+63 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-ppc64-gnu
+64 silly reify mark deleted [
+64 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-ppc64-gnu'
+64 silly reify ]
+65 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-loong64-musl
+66 silly reify mark deleted [
+66 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-loong64-musl'
+66 silly reify ]
+67 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-loong64-gnu
+68 silly reify mark deleted [
+68 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-loong64-gnu'
+68 silly reify ]
+69 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-arm64-musl
+70 silly reify mark deleted [
+70 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-arm64-musl'
+70 silly reify ]
+71 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-arm64-gnu
+72 silly reify mark deleted [
+72 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-arm64-gnu'
+72 silly reify ]
+73 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-arm-musleabihf
+74 silly reify mark deleted [
+74 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-arm-musleabihf'
+74 silly reify ]
+75 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-linux-arm-gnueabihf
+76 silly reify mark deleted [
+76 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-linux-arm-gnueabihf'
+76 silly reify ]
+77 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-freebsd-x64
+78 silly reify mark deleted [
+78 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-freebsd-x64'
+78 silly reify ]
+79 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-darwin-x64
+80 silly reify mark deleted [
+80 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-darwin-x64'
+80 silly reify ]
+81 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-darwin-arm64
+82 silly reify mark deleted [
+82 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-darwin-arm64'
+82 silly reify ]
+83 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-android-arm64
+84 silly reify mark deleted [
+84 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-android-arm64'
+84 silly reify ]
+85 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@unrs\resolver-binding-android-arm-eabi
+86 silly reify mark deleted [
+86 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@unrs\\resolver-binding-android-arm-eabi'
+86 silly reify ]
+87 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-win32-arm64-msvc
+88 silly reify mark deleted [
+88 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-win32-arm64-msvc'
+88 silly reify ]
+89 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-linux-x64-musl
+90 silly reify mark deleted [
+90 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-linux-x64-musl'
+90 silly reify ]
+91 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-linux-x64-gnu
+92 silly reify mark deleted [
+92 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-linux-x64-gnu'
+92 silly reify ]
+93 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-linux-arm64-musl
+94 silly reify mark deleted [
+94 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-linux-arm64-musl'
+94 silly reify ]
+95 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-linux-arm64-gnu
+96 silly reify mark deleted [
+96 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-linux-arm64-gnu'
+96 silly reify ]
+97 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-linux-arm-gnueabihf
+98 silly reify mark deleted [
+98 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-linux-arm-gnueabihf'
+98 silly reify ]
+99 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-freebsd-x64
+100 silly reify mark deleted [
+100 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-freebsd-x64'
+100 silly reify ]
+101 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-darwin-x64
+102 silly reify mark deleted [
+102 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-darwin-x64'
+102 silly reify ]
+103 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-darwin-arm64
+104 silly reify mark deleted [
+104 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-darwin-arm64'
+104 silly reify ]
+105 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@tailwindcss\oxide-android-arm64
+106 silly reify mark deleted [
+106 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@tailwindcss\\oxide-android-arm64'
+106 silly reify ]
+107 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-win32-ia32-msvc
+108 silly reify mark deleted [
+108 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-win32-ia32-msvc'
+108 silly reify ]
+109 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-win32-arm64-msvc
+110 silly reify mark deleted [
+110 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-win32-arm64-msvc'
+110 silly reify ]
+111 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-openharmony-arm64
+112 silly reify mark deleted [
+112 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-openharmony-arm64'
+112 silly reify ]
+113 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-openbsd-x64
+114 silly reify mark deleted [
+114 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-openbsd-x64'
+114 silly reify ]
+115 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-x64-musl
+116 silly reify mark deleted [
+116 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-x64-musl'
+116 silly reify ]
+117 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-x64-gnu
+118 silly reify mark deleted [
+118 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-x64-gnu'
+118 silly reify ]
+119 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-s390x-gnu
+120 silly reify mark deleted [
+120 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-s390x-gnu'
+120 silly reify ]
+121 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-riscv64-musl
+122 silly reify mark deleted [
+122 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-riscv64-musl'
+122 silly reify ]
+123 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-riscv64-gnu
+124 silly reify mark deleted [
+124 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-riscv64-gnu'
+124 silly reify ]
+125 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-ppc64-musl
+126 silly reify mark deleted [
+126 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-ppc64-musl'
+126 silly reify ]
+127 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-ppc64-gnu
+128 silly reify mark deleted [
+128 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-ppc64-gnu'
+128 silly reify ]
+129 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-loong64-musl
+130 silly reify mark deleted [
+130 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-loong64-musl'
+130 silly reify ]
+131 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-loong64-gnu
+132 silly reify mark deleted [
+132 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-loong64-gnu'
+132 silly reify ]
+133 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-arm64-musl
+134 silly reify mark deleted [
+134 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-arm64-musl'
+134 silly reify ]
+135 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-arm64-gnu
+136 silly reify mark deleted [
+136 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-arm64-gnu'
+136 silly reify ]
+137 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-arm-musleabihf
+138 silly reify mark deleted [
+138 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-arm-musleabihf'
+138 silly reify ]
+139 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-linux-arm-gnueabihf
+140 silly reify mark deleted [
+140 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-linux-arm-gnueabihf'
+140 silly reify ]
+141 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-freebsd-x64
+142 silly reify mark deleted [
+142 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-freebsd-x64'
+142 silly reify ]
+143 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-freebsd-arm64
+144 silly reify mark deleted [
+144 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-freebsd-arm64'
+144 silly reify ]
+145 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-darwin-x64
+146 silly reify mark deleted [
+146 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-darwin-x64'
+146 silly reify ]
+147 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-darwin-arm64
+148 silly reify mark deleted [
+148 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-darwin-arm64'
+148 silly reify ]
+149 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-android-x64
+150 silly reify mark deleted [
+150 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-android-x64'
+150 silly reify ]
+151 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-android-arm64
+152 silly reify mark deleted [
+152 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-android-arm64'
+152 silly reify ]
+153 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rollup\rollup-android-arm-eabi
+154 silly reify mark deleted [
+154 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rollup\\rollup-android-arm-eabi'
+154 silly reify ]
+155 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-win32-arm64-msvc
+156 silly reify mark deleted [
+156 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-win32-arm64-msvc'
+156 silly reify ]
+157 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-openharmony-arm64
+158 silly reify mark deleted [
+158 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-openharmony-arm64'
+158 silly reify ]
+159 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-x64-musl
+160 silly reify mark deleted [
+160 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-x64-musl'
+160 silly reify ]
+161 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-x64-gnu
+162 silly reify mark deleted [
+162 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-x64-gnu'
+162 silly reify ]
+163 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-s390x-gnu
+164 silly reify mark deleted [
+164 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-s390x-gnu'
+164 silly reify ]
+165 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-ppc64-gnu
+166 silly reify mark deleted [
+166 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-ppc64-gnu'
+166 silly reify ]
+167 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-arm64-musl
+168 silly reify mark deleted [
+168 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-arm64-musl'
+168 silly reify ]
+169 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-arm64-gnu
+170 silly reify mark deleted [
+170 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-arm64-gnu'
+170 silly reify ]
+171 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-linux-arm-gnueabihf
+172 silly reify mark deleted [
+172 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-linux-arm-gnueabihf'
+172 silly reify ]
+173 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-freebsd-x64
+174 silly reify mark deleted [
+174 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-freebsd-x64'
+174 silly reify ]
+175 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-darwin-x64
+176 silly reify mark deleted [
+176 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-darwin-x64'
+176 silly reify ]
+177 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-darwin-arm64
+178 silly reify mark deleted [
+178 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-darwin-arm64'
+178 silly reify ]
+179 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-android-arm64
+180 silly reify mark deleted [
+180 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-android-arm64'
+180 silly reify ]
+181 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@rolldown\binding-android-arm-eabi
+182 silly reify mark deleted [
+182 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@rolldown\\binding-android-arm-eabi'
+182 silly reify ]
+183 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-win32-arm64-msvc
+184 silly reify mark deleted [
+184 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-win32-arm64-msvc'
+184 silly reify ]
+185 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-linux-x64-musl
+186 silly reify mark deleted [
+186 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-linux-x64-musl'
+186 silly reify ]
+187 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-linux-x64-gnu
+188 silly reify mark deleted [
+188 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-linux-x64-gnu'
+188 silly reify ]
+189 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-linux-arm64-musl
+190 silly reify mark deleted [
+190 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-linux-arm64-musl'
+190 silly reify ]
+191 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-linux-arm64-gnu
+192 silly reify mark deleted [
+192 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-linux-arm64-gnu'
+192 silly reify ]
+193 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-darwin-x64
+194 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-darwin-x64' ]
+195 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@next\swc-darwin-arm64
+196 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@next\\swc-darwin-arm64' ]
+197 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-win32-ia32
+198 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-win32-ia32' ]
+199 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-win32-arm64
+200 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-win32-arm64' ]
+201 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-webcontainers-wasm32
+202 silly reify mark deleted [
+202 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-webcontainers-wasm32'
+202 silly reify ]
+203 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linuxmusl-x64
+204 silly reify mark deleted [
+204 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linuxmusl-x64'
+204 silly reify ]
+205 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linuxmusl-arm64
+206 silly reify mark deleted [
+206 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linuxmusl-arm64'
+206 silly reify ]
+207 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-x64
+208 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-x64' ]
+209 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-s390x
+210 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-s390x' ]
+211 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-riscv64
+212 silly reify mark deleted [
+212 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-riscv64'
+212 silly reify ]
+213 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-ppc64
+214 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-ppc64' ]
+215 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-arm64
+216 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-arm64' ]
+217 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-linux-arm
+218 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-linux-arm' ]
+219 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linuxmusl-x64
+220 silly reify mark deleted [
+220 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linuxmusl-x64'
+220 silly reify ]
+221 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linuxmusl-arm64
+222 silly reify mark deleted [
+222 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linuxmusl-arm64'
+222 silly reify ]
+223 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-x64
+224 silly reify mark deleted [
+224 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-x64'
+224 silly reify ]
+225 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-s390x
+226 silly reify mark deleted [
+226 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-s390x'
+226 silly reify ]
+227 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-riscv64
+228 silly reify mark deleted [
+228 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-riscv64'
+228 silly reify ]
+229 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-ppc64
+230 silly reify mark deleted [
+230 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-ppc64'
+230 silly reify ]
+231 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-arm64
+232 silly reify mark deleted [
+232 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-arm64'
+232 silly reify ]
+233 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-linux-arm
+234 silly reify mark deleted [
+234 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-linux-arm'
+234 silly reify ]
+235 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-darwin-x64
+236 silly reify mark deleted [
+236 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-darwin-x64'
+236 silly reify ]
+237 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-libvips-darwin-arm64
+238 silly reify mark deleted [
+238 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-libvips-darwin-arm64'
+238 silly reify ]
+239 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-freebsd-wasm32
+240 silly reify mark deleted [
+240 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-freebsd-wasm32'
+240 silly reify ]
+241 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-darwin-x64
+242 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-darwin-x64' ]
+243 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@img\sharp-darwin-arm64
+244 silly reify mark deleted [
+244 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@img\\sharp-darwin-arm64'
+244 silly reify ]
+245 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\win32-ia32
+246 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\win32-ia32' ]
+247 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\win32-arm64
+248 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\win32-arm64' ]
+249 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\sunos-x64
+250 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\sunos-x64' ]
+251 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\openharmony-arm64
+252 silly reify mark deleted [
+252 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\openharmony-arm64'
+252 silly reify ]
+253 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\openbsd-x64
+254 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\openbsd-x64' ]
+255 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\openbsd-arm64
+256 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\openbsd-arm64' ]
+257 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\netbsd-x64
+258 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\netbsd-x64' ]
+259 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\netbsd-arm64
+260 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\netbsd-arm64' ]
+261 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-x64
+262 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-x64' ]
+263 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-s390x
+264 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-s390x' ]
+265 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-riscv64
+266 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-riscv64' ]
+267 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-ppc64
+268 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-ppc64' ]
+269 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-mips64el
+270 silly reify mark deleted [
+270 silly reify   'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-mips64el'
+270 silly reify ]
+271 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-loong64
+272 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-loong64' ]
+273 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-ia32
+274 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-ia32' ]
+275 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-arm64
+276 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-arm64' ]
+277 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\linux-arm
+278 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\linux-arm' ]
+279 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\freebsd-x64
+280 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\freebsd-x64' ]
+281 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\freebsd-arm64
+282 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\freebsd-arm64' ]
+283 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\darwin-x64
+284 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\darwin-x64' ]
+285 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\darwin-arm64
+286 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\darwin-arm64' ]
+287 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\android-x64
+288 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\android-x64' ]
+289 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\android-arm64
+290 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\android-arm64' ]
+291 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\android-arm
+292 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\android-arm' ]
+293 verbose reify failed optional dependency C:\Users\merou\hirrocom\node_modules\@esbuild\aix-ppc64
+294 silly reify mark deleted [ 'C:\\Users\\merou\\hirrocom\\node_modules\\@esbuild\\aix-ppc64' ]
+295 http cache @tanstack/query-core@https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.4.tgz 0ms (cache hit)
+296 http cache @tanstack/react-query@https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.108.4.tgz 0ms (cache hit)
+297 silly tarball no local data for @tanstack/query-core@https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.4.tgz. Extracting by manifest.
+298 silly tarball no local data for @tanstack/react-query@https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.108.4.tgz. Extracting by manifest.
+299 http fetch GET 200 https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.4.tgz 3248ms (cache miss)
+300 http fetch GET 200 https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.108.4.tgz 3610ms (cache miss)
+301 silly ADD node_modules/@tanstack/query-core
+302 silly ADD node_modules/@tanstack/react-query
+303 silly ADD
+304 silly ADD
+305 silly ADD
+306 silly ADD
+307 silly ADD
+308 silly ADD
+309 silly ADD
+310 silly ADD
+311 silly ADD
+312 silly ADD
+313 silly ADD
+314 silly ADD
+315 silly ADD
+316 silly ADD
+317 silly ADD
+318 silly ADD
+319 silly ADD
+320 silly ADD
+321 silly ADD
+322 silly ADD
+323 silly ADD
+324 silly ADD
+325 silly ADD
+326 silly ADD
+327 silly ADD
+328 silly ADD
+329 silly ADD
+330 silly ADD
+331 silly ADD
+332 silly ADD
+333 silly ADD
+334 silly ADD
+335 silly ADD
+336 silly ADD
+337 silly ADD
+338 silly ADD
+339 silly ADD
+340 silly ADD
+341 silly ADD
+342 silly ADD
+343 silly ADD
+344 silly ADD
+345 silly ADD
+346 silly ADD
+347 silly ADD
+348 silly ADD
+349 silly ADD
+350 silly ADD
+351 silly ADD
+352 silly ADD
+353 silly ADD
+354 silly ADD
+355 silly ADD
+356 silly ADD
+357 silly ADD
+358 silly ADD
+359 silly ADD
+360 silly ADD
+361 silly ADD
+362 silly ADD
+363 silly ADD
+364 silly ADD
+365 silly ADD
+366 silly ADD
+367 silly ADD
+368 silly ADD
+369 silly ADD
+370 silly ADD
+371 silly ADD
+372 silly ADD
+373 silly ADD
+374 silly ADD
+375 silly ADD
+376 silly ADD
+377 silly ADD
+378 silly ADD
+379 silly ADD
+380 silly ADD
+381 silly ADD
+382 silly ADD
+383 silly ADD
+384 silly ADD
+385 silly ADD
+386 silly ADD
+387 silly ADD
+388 silly ADD
+389 silly ADD
+390 silly ADD
+391 silly ADD
+392 silly ADD
+393 silly ADD
+394 silly ADD
+395 silly ADD
+396 silly ADD
+397 silly ADD
+398 silly ADD
+399 silly ADD
+400 silly ADD
+401 silly ADD
+402 silly ADD
+403 silly ADD
+404 silly ADD
+405 silly ADD
+406 silly ADD
+407 silly ADD
+408 silly ADD
+409 silly ADD
+410 silly ADD
+411 silly ADD
+412 silly ADD
+413 silly ADD
+414 silly ADD
+415 silly ADD
+416 silly ADD
+417 silly ADD
+418 silly ADD
+419 silly ADD
+420 silly ADD
+421 silly ADD
+422 silly ADD
+423 silly ADD
+424 silly ADD
+425 silly ADD
+426 silly ADD
+427 silly ADD
+428 silly ADD
+429 silly ADD
+430 silly ADD
+431 silly ADD
+432 silly ADD
+433 silly ADD
+434 silly ADD
+435 silly ADD
+436 silly ADD
+437 silly ADD
+438 verbose cwd C:\Users\merou\hirrocom
+439 verbose os Windows_NT 10.0.26300
+440 verbose node v22.23.2
+441 verbose npm  v10.9.8
+442 verbose exit 0
+443 info ok

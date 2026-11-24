@@ -11,7 +11,7 @@ test.beforeAll(async () => {
   await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
   await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
-  await db.orm.public.User.create({ name: "Administrateur", username: admin.username, passwordHash: await hashPassword(admin.password), role: "ADMIN" });
+  await db.orm.public.User.create({ name: "Administrateur", username: admin.username, passwordHash: await hashPassword(admin.password), role: "SUPERADMIN" });
 });
 
 test.afterAll(async () => {
@@ -55,8 +55,9 @@ test("commercial reaches the pending dashboard and cannot access administration"
 test("REST authentication exposes the current safe user", async ({ request }) => {
   const login = await request.post("/api/v1/auth/login", { data: admin });
   expect(login.status()).toBe(200);
-  expect((await login.json()).data).toMatchObject({ username: admin.username, role: "ADMIN" });
+  expect((await login.json()).data).toMatchObject({ username: admin.username, role: "SUPERADMIN" });
   const me = await request.get("/api/v1/auth/me");
   expect(me.status()).toBe(200);
   expect((await me.json()).data).not.toHaveProperty("passwordHash");
 });
+

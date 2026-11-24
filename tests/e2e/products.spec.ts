@@ -18,7 +18,7 @@ test.beforeAll(async () => {
     name: "Administrateur",
     username: admin.username,
     passwordHash: hash,
-    role: "ADMIN",
+    role: "SUPERADMIN",
   });
 
   await db.orm.public.User.create({
@@ -108,3 +108,4 @@ test("REST product API permissions", async ({ request }) => {
   });
   expect(createRes.status()).toBe(403);
 });
+
