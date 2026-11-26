@@ -1,10 +1,13 @@
 "use client";
 
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SafeUser } from "@/lib/auth/types";
 import type { UserRole } from "@/lib/auth/types";
 import type { SafeOrder } from "@/lib/orders/types";
+import { buildOrderListQueryFn } from "@/lib/query/orders";
+import { orderKeys } from "@/lib/query/keys";
 import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
 
 type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
@@ -18,7 +21,7 @@ type RawOrder = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
 };
 
 type OrderFilters = {
-  status: string;
+  status: SafeOrder["status"] | "";
   commercialId: string;
   search: string;
   wilaya: string;
@@ -90,17 +93,6 @@ function normalizeOrder(raw: RawOrder): OrderView {
   };
 }
 
-function extractOrder(payload: unknown): OrderView | null {
-  const record = asRecord(payload);
-  if (!record) return null;
-  const candidate =
-    asRecord(record.data) ??
-    asRecord(record.order) ??
-    (typeof record.id === "number" ? record : null);
-  if (!candidate || typeof candidate.id !== "number") return null;
-  return normalizeOrder(candidate as unknown as RawOrder);
-}
-
 function extractShipped(payload: unknown): { ids: number[]; count: number | null } {
   const record = asRecord(payload);
   if (!record) return { ids: [], count: null };
@@ -158,6 +150,7 @@ function buildParams(filters: OrderFilters, cursor?: number) {
 }
 
 export function AdminOrdersPanel({
+  userId,
   initialOrders,
   initialNextCursor,
   commercials,
@@ -166,6 +159,7 @@ export function AdminOrdersPanel({
   canExport,
   canBulkShip,
 }: {
+  userId: number;
   initialOrders: SafeOrder[];
   initialNextCursor: number | null;
   commercials: SafeUser[];
@@ -176,12 +170,8 @@ export function AdminOrdersPanel({
 }) {
   const router = useRouter();
 
-  const [orders, setOrders] = useState<OrderView[]>(() => initialOrders.map(normalizeOrder));
-  const [nextCursor, setNextCursor] = useState<number | null>(initialNextCursor);
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const [detailOrder, setDetailOrder] = useState<OrderView | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [actionPending, setActionPending] = useState(false);
@@ -192,46 +182,45 @@ export function AdminOrdersPanel({
   // Order creation form state
   const [showCreateForm, setShowCreateForm] = useState(false);
 
-  async function loadOrders(filters: OrderFilters, cursor?: number) {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/v1/orders?${buildParams(filters, cursor).toString()}`, {
-        cache: "no-store",
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      const record = asRecord(payload);
-      if (!response.ok) {
-        setError(readErrorMessage(payload, "Impossible de charger les commandes."));
-        return;
+  const ordersQuery = useInfiniteQuery({
+    queryKey: orderKeys.list(userId, userRole, { ...filters, limit: PAGE_SIZE }),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn(filters, pageParam)(),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    initialData: Object.values(filters).every((value) => value === "")
+      ? {
+        pages: [{ data: initialOrders.map((order) => normalizeOrder(order)), nextCursor: initialNextCursor }],
+        pageParams: [undefined as number | undefined],
       }
-      const rows = Array.isArray(record?.data) ? record.data : [];
-      const incoming = rows
-        .map((row) => asRecord(row))
-        .filter((row): row is Record<string, unknown> => row !== null)
-        .map((row) => normalizeOrder(row as unknown as RawOrder));
+      : undefined,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
 
-      setOrders((prev) => (cursor ? [...prev, ...incoming] : incoming));
-      const nextPage = record?.nextCursor;
-      setNextCursor(typeof nextPage === "number" ? nextPage : null);
-    } catch {
-      setError("Une erreur inattendue est survenue lors du chargement.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const orders = (ordersQuery.data?.pages.flatMap((page) => page.data) ?? []).map((order) =>
+    normalizeOrder(order as unknown as RawOrder)
+  );
+  const loading = ordersQuery.isPending;
+  const error = ordersQuery.error instanceof Error ? ordersQuery.error.message : "";
+  const nextCursor = ordersQuery.data?.pages.at(-1)?.nextCursor ?? null;
+  const refreshMessage = ordersQuery.isFetching && !ordersQuery.isPending
+    ? "Actualisation des commandes…"
+    : ordersQuery.dataUpdatedAt
+      ? `Dernière mise à jour : ${formatDateTime(new Date(ordersQuery.dataUpdatedAt).toISOString())}`
+      : "";
 
   function resetFilters() {
     setFilters(EMPTY_FILTERS);
     setBulkSummary("");
-    void loadOrders(EMPTY_FILTERS);
   }
 
   function updateFilter<K extends keyof OrderFilters>(key: K, value: OrderFilters[K]) {
     const next = { ...filters, [key]: value };
     setFilters(next);
     setBulkSummary("");
-    void loadOrders(next);
   }
 
   async function runStatusTransition(orderId: number, action: "cancel" | "ship" | "prepare" | "ready") {
@@ -260,30 +249,26 @@ export function AdminOrdersPanel({
       if (!response.ok) {
         const fallback =
           action === "cancel" ? "La commande n'a pas pu être annulée." :
-          action === "ship" ? "La commande n'a pas pu être expédiée." :
-          action === "prepare" ? "La commande n'a pas pu passer en préparation." :
-          "La commande n'a pas pu être marquée prête.";
+            action === "ship" ? "La commande n'a pas pu être expédiée." :
+              action === "prepare" ? "La commande n'a pas pu passer en préparation." :
+                "La commande n'a pas pu être marquée prête.";
         setActionError(readErrorMessage(payload, fallback));
         // On 409, reload authoritative state
         if (response.status === 409) {
-          await loadOrders(filters);
+          await ordersQuery.refetch();
         }
         return;
       }
 
-      const updated = extractOrder(payload);
       setConfirmState(null);
       setDetailOrder(null);
-      if (updated) {
-        setOrders((prev) => prev.map((order) => (order.id === updated.id ? updated : order)));
-      }
       setBulkSummary(
         action === "cancel" ? `Commande #${orderId} annulée.` :
-        action === "ship" ? `Commande #${orderId} expédiée.` :
-        action === "prepare" ? `Commande #${orderId} en préparation.` :
-        `Commande #${orderId} prête.`
+          action === "ship" ? `Commande #${orderId} expédiée.` :
+            action === "prepare" ? `Commande #${orderId} en préparation.` :
+              `Commande #${orderId} prête.`
       );
-      await loadOrders(filters);
+      await ordersQuery.refetch();
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -318,7 +303,7 @@ export function AdminOrdersPanel({
           : `${shipped} commande${shipped > 1 ? "s" : ""} expédiée${shipped > 1 ? "s" : ""
           }${ids.length > 0 ? ` (#${ids.join(", #")})` : ""}.`
       );
-      await loadOrders(filters);
+      await ordersQuery.refetch();
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -361,24 +346,24 @@ export function AdminOrdersPanel({
 
   const confirmTitle =
     confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
-    confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
-    confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
-    confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
-    "Expédier toutes les commandes prêtes ?";
+      confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
+        confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
+          confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
+            "Expédier toutes les commandes prêtes ?";
 
   const confirmMessage =
     confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
-    confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
-    confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
-    confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
-    "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
+      confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
+        confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
+          confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
+            "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
 
   const confirmLabel =
     confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
-    confirmState?.kind === "ship" ? "Confirmer l'expédition" :
-    confirmState?.kind === "prepare" ? "Mettre en préparation" :
-    confirmState?.kind === "ready" ? "Marquer prête" :
-    "Expédier les commandes prêtes";
+      confirmState?.kind === "ship" ? "Confirmer l'expédition" :
+        confirmState?.kind === "prepare" ? "Mettre en préparation" :
+          confirmState?.kind === "ready" ? "Marquer prête" :
+            "Expédier les commandes prêtes";
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
@@ -398,6 +383,7 @@ export function AdminOrdersPanel({
               Suivi de toutes les commandes, de la confirmation à l&apos;expédition.
               {hasFilters ? " Filtres appliqués." : ""}
             </p>
+            {refreshMessage ? <p className="muted" role="status" style={{ margin: ".35rem 0 0", fontSize: ".82rem" }}>{refreshMessage}</p> : null}
           </div>
           <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
             {canCreateOrder ? (
@@ -446,7 +432,7 @@ export function AdminOrdersPanel({
             Statut
             <select
               value={filters.status}
-              onChange={(event) => updateFilter("status", event.target.value)}
+              onChange={(event) => updateFilter("status", event.target.value as OrderFilters["status"])}
               style={selectStyle}
               aria-label="Filtrer par statut"
             >
@@ -805,10 +791,10 @@ export function AdminOrdersPanel({
             <button
               type="button"
               className="button-secondary"
-              onClick={() => void loadOrders(filters, nextCursor)}
-              disabled={loading}
+              onClick={() => void ordersQuery.fetchNextPage()}
+              disabled={ordersQuery.isFetchingNextPage}
             >
-              {loading ? "Chargement…" : "Charger plus de commandes"}
+              {ordersQuery.isFetchingNextPage ? "Chargement…" : "Charger plus de commandes"}
             </button>
           </div>
         ) : null}
@@ -1039,7 +1025,7 @@ export function AdminOrdersPanel({
               userRole={userRole}
               onSuccess={() => {
                 setShowCreateForm(false);
-                void loadOrders(filters);
+                void ordersQuery.refetch();
                 router.refresh();
               }}
               onCancel={() => setShowCreateForm(false)}

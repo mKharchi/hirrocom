@@ -1,8 +1,20 @@
 import type { UserRole } from "@/lib/auth/types";
 import type { SafeOrder } from "@/lib/orders/types";
-import { buildOrderParams } from "./keys";
+import { buildOrderParams, orderKeys } from "./keys";
 
-type OrderListResponse = { data: SafeOrder[]; nextCursor: number | null };
+export type OrderListItem = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
+  createdAt: string;
+  updatedAt: string;
+  subtotalAmount?: string | number | null;
+  reductionType?: string | null;
+  reductionValue?: string | number | null;
+  reductionAmount?: string | number | null;
+};
+
+export type OrderListResponse = {
+  data: OrderListItem[];
+  nextCursor: number | null;
+};
 
 export type OrderFilters = {
   status?: SafeOrder["status"] | "";
@@ -38,10 +50,10 @@ async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function buildOrderListQueryFn(filters: OrderFilters) {
+export function buildOrderListQueryFn(filters: OrderFilters, cursor?: number) {
   return () =>
     fetchJson<OrderListResponse>(
-      `/api/v1/orders?${buildOrderParams(filters)}`
+      `/api/v1/orders?${buildOrderParams({ ...filters, cursor })}`
     );
 }
 
@@ -53,6 +65,7 @@ export function orderListQueryOptions(
   initialData?: OrderListResponse
 ) {
   return {
+    queryKey: orderKeys.list(userId, role, filters),
     staleTime: 30_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,

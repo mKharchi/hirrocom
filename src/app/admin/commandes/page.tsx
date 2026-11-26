@@ -18,18 +18,19 @@ export default async function AdminOrdersPage() {
     <div className="app-shell">
       <AdminNav user={user} />
       <main className="dashboard">
-      <header className="page-header">
-        <h1>Commandes</h1>
-      </header>
-      <AdminOrdersPanel
-        initialOrders={orders.data}
-        initialNextCursor={orders.nextCursor}
-        commercials={commercials}
-        userRole={user.role}
-        canCreateOrder={canCreateOrder(user)}
-        canExport={canExportOrders(user)}
-        canBulkShip={canBulkShipOrders(user)}
-      />
+        <header className="page-header">
+          <h1>Commandes</h1>
+        </header>
+        <AdminOrdersPanel
+          userId={user.id}
+          initialOrders={orders.data}
+          initialNextCursor={orders.nextCursor}
+          commercials={commercials}
+          userRole={user.role}
+          canCreateOrder={canCreateOrder(user)}
+          canExport={canExportOrders(user)}
+          canBulkShip={canBulkShipOrders(user)}
+        />
       </main>
     </div>
   );
