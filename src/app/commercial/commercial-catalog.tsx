@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import type { SafeProduct } from "@/lib/products/types";
 import { ALGERIA_WILAYAS, getCommunesForWilaya } from "@/lib/geo/algeria";
 import {
+  getReductionFieldError,
+  normalizeReductionAmountInput,
+} from "@/lib/orders/cart";
+import {
   REDUCTION_TYPE_OPTIONS,
   computeReduction,
   formatPrice,
@@ -48,34 +52,6 @@ const EMPTY_CUSTOMER: CustomerForm = {
 function clampQuantity(value: number): number {
   if (!Number.isFinite(value)) return 1;
   return Math.min(999, Math.max(1, Math.trunc(value)));
-}
-
-/** Accepte la virgule décimale française et ignore les espaces saisis. */
-function normalizeAmountInput(raw: string): string {
-  return raw.replace(/\s/g, "").replace(",", ".");
-}
-
-function reductionFieldError(
-  type: ReductionType,
-  raw: string,
-  subtotal: number
-): string | null {
-  if (type === "NONE") return null;
-
-  const trimmed = raw.trim();
-  if (trimmed === "") return "Saisissez le montant de la réduction.";
-
-  const value = Number(normalizeAmountInput(trimmed));
-  if (!Number.isFinite(value)) return "Le montant de la réduction est invalide.";
-  if (value < 0) return "Le montant de la réduction doit être supérieur à 0.";
-  if (type === "PERCENTAGE" && value > 100) {
-    return "Le pourcentage de réduction ne peut pas dépasser 100 %.";
-  }
-  if (type === "FIXED" && value > subtotal) {
-    return "Le montant de la réduction ne peut pas dépasser le sous-total.";
-  }
-
-  return null;
 }
 
 function firstErrorMessage(details: unknown): string | null {
@@ -144,11 +120,16 @@ export function CommercialCatalog({
   const cartTotal = cartDetails.reduce((total, line) => total + line.subtotal, 0);
 
   const reductionPreview = useMemo(
-    () => computeReduction(cartTotal, reductionType, normalizeAmountInput(reductionInput)),
+    () =>
+      computeReduction(
+        cartTotal,
+        reductionType,
+        normalizeReductionAmountInput(reductionInput)
+      ),
     [cartTotal, reductionType, reductionInput]
   );
 
-  const reductionInputError = reductionFieldError(
+  const reductionInputError = getReductionFieldError(
     reductionType,
     reductionInput,
     cartTotal
@@ -279,7 +260,9 @@ export function CommercialCatalog({
     setPending(true);
 
     const reductionValue =
-      reductionType === "NONE" ? 0 : Number(normalizeAmountInput(reductionInput.trim()));
+      reductionType === "NONE"
+        ? 0
+        : Number(normalizeReductionAmountInput(reductionInput.trim()));
     const snapshot = computeReduction(cartTotal, "FIXED", reductionValue);
 
     try {
@@ -861,7 +844,7 @@ export function CommercialCatalog({
                           reductionType,
                           reductionType === "NONE" || reductionInput.trim() === ""
                             ? null
-                            : Number(normalizeAmountInput(reductionInput))
+                            : Number(normalizeReductionAmountInput(reductionInput))
                         )}
                       </span>
                       <span>

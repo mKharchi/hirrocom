@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword } from "@/lib/auth/password";
+import { listOrderOwnerCandidates } from "@/lib/auth/service";
+import { AuthorizationError } from "@/lib/auth/types";
 import {
   cancelOrder,
   claimOrder,
@@ -8,6 +10,7 @@ import {
   listOrders,
   listOrdersForExport,
   markOrderReady,
+  resolveOrderCommercialId,
   shipAllReadyOrders,
   shipOrder,
 } from "@/lib/orders/service";
@@ -26,7 +29,11 @@ async function cleanDatabase() {
   await db.orm.public.User.where((user) => user.id.gt(0)).deleteAll();
 }
 
-async function createUser(role: "SUPERADMIN" | "ORDER_MANAGER" | "STOCK_MANAGER" | "COMMERCIAL", username: string, name: string) {
+async function createUser(
+  role: "SUPERADMIN" | "PRODUCT_MANAGER" | "ORDER_MANAGER" | "STOCK_MANAGER" | "COMMERCIAL",
+  username: string,
+  name: string
+) {
   return db.orm.public.User.create({
     name,
     username,
@@ -671,6 +678,87 @@ describe("export filter logic", () => {
       quantity: 2,
       unitPrice: "600.00",
     });
+  });
+});
+
+describe("order commercial ownership resolution and superadmin self-ownership", () => {
+  it("resolves commercialId per role rules (COMMERCIAL self, SUPERADMIN default self or commercial, ORDER_MANAGER strict)", async () => {
+    const superadmin = await createUser("SUPERADMIN", "superadmin", "Super Admin");
+    const orderManager = await createUser("ORDER_MANAGER", "om", "Order Manager");
+    const stockManager = await createUser("STOCK_MANAGER", "sm", "Stock Manager");
+    const commercial = await createUser("COMMERCIAL", "comm", "Commercial Un");
+
+    // COMMERCIAL always self-assigns
+    await expect(
+      resolveOrderCommercialId({ id: commercial.id, role: "COMMERCIAL" }, undefined)
+    ).resolves.toEqual({ ok: true, commercialId: commercial.id });
+    await expect(
+      resolveOrderCommercialId({ id: commercial.id, role: "COMMERCIAL" }, superadmin.id)
+    ).resolves.toEqual({ ok: true, commercialId: commercial.id });
+
+    // SUPERADMIN defaults to self when omitted or targeting self
+    await expect(
+      resolveOrderCommercialId({ id: superadmin.id, role: "SUPERADMIN" }, undefined)
+    ).resolves.toEqual({ ok: true, commercialId: superadmin.id });
+    await expect(
+      resolveOrderCommercialId({ id: superadmin.id, role: "SUPERADMIN" }, superadmin.id)
+    ).resolves.toEqual({ ok: true, commercialId: superadmin.id });
+
+    // SUPERADMIN can delegate to a valid COMMERCIAL, but rejects non-commercials / missing users
+    await expect(
+      resolveOrderCommercialId({ id: superadmin.id, role: "SUPERADMIN" }, commercial.id)
+    ).resolves.toEqual({ ok: true, commercialId: commercial.id });
+    await expect(
+      resolveOrderCommercialId({ id: superadmin.id, role: "SUPERADMIN" }, stockManager.id)
+    ).resolves.toEqual({ ok: false, message: "Le commercial responsable est invalide." });
+    await expect(
+      resolveOrderCommercialId({ id: superadmin.id, role: "SUPERADMIN" }, 999999)
+    ).resolves.toEqual({ ok: false, message: "Le commercial responsable est invalide." });
+
+    // ORDER_MANAGER requires a valid COMMERCIAL
+    await expect(
+      resolveOrderCommercialId({ id: orderManager.id, role: "ORDER_MANAGER" }, undefined)
+    ).resolves.toEqual({
+      ok: false,
+      message: "Un commercial responsable est requis pour cette commande.",
+    });
+    await expect(
+      resolveOrderCommercialId({ id: orderManager.id, role: "ORDER_MANAGER" }, superadmin.id)
+    ).resolves.toEqual({ ok: false, message: "Le commercial responsable est invalide." });
+    await expect(
+      resolveOrderCommercialId({ id: orderManager.id, role: "ORDER_MANAGER" }, commercial.id)
+    ).resolves.toEqual({ ok: true, commercialId: commercial.id });
+
+    // STOCK_MANAGER cannot create orders
+    await expect(
+      resolveOrderCommercialId({ id: stockManager.id, role: "STOCK_MANAGER" }, commercial.id)
+    ).rejects.toThrow(AuthorizationError);
+  });
+
+  it("supports superadmin-owned orders across create, list, filter, export, and commercial scoping", async () => {
+    const superadmin = await createUser("SUPERADMIN", "boss", "Patron");
+    const commercial = await createUser("COMMERCIAL", "comm", "Vendeur");
+    await createUser("ORDER_MANAGER", "om", "Gestionnaire");
+    await createUser("STOCK_MANAGER", "sm", "Stock");
+    await createProduct(1, "Café", "500.00", true, superadmin.id);
+
+    const candidates = await listOrderOwnerCandidates();
+    expect(candidates.map((u) => u.username).sort()).toEqual(["boss", "comm"]);
+
+    const selfOrder = await placeOrder(superadmin.id, [{ productId: 1, quantity: 2 }]);
+    expect(selfOrder.commercialId).toBe(superadmin.id);
+    expect(selfOrder.commercial).toMatchObject({ id: superadmin.id, name: "Patron" });
+
+    // Invisible to commercials' scoped queries
+    expect((await listOrders({ commercialId: commercial.id })).data).toHaveLength(0);
+
+    // Visible in admin unfiltered list and filtered by superadmin ID + exported cleanly
+    const adminFiltered = await listOrders({ commercialId: superadmin.id });
+    expect(adminFiltered.data.map((o: SafeOrder) => o.id)).toEqual([selfOrder.id]);
+
+    const exported = await listOrdersForExport({ commercialId: superadmin.id });
+    expect(exported.map((o: SafeOrder) => o.id)).toEqual([selfOrder.id]);
+    expect(exported[0]?.commercial?.name).toBe("Patron");
   });
 });
 

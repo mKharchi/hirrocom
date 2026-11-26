@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import { requireCurrentUser } from "@/lib/auth/service";
 import { AuthorizationError } from "@/lib/auth/types";
 import { canCreateOrder, canReadAllOrders } from "@/lib/auth/permissions";
-import { db } from "@/prisma/db";
-import { createOrder, listOrders } from "@/lib/orders/service";
+import {
+  createOrder,
+  listOrders,
+  resolveOrderCommercialId,
+} from "@/lib/orders/service";
 import { createOrderSchema, parseOrderFilters } from "@/lib/orders/validation";
 import { apiError, handleApiError, jsonBody } from "@/lib/http";
 
@@ -51,19 +54,12 @@ export async function POST(request: Request) {
     }
 
     const input = createOrderSchema.parse(await jsonBody(request));
-    const commercialId = user.role === "COMMERCIAL" ? user.id : input.commercialId;
-    if (!commercialId) {
-      return apiError(422, "Un commercial responsable est requis pour cette commande.");
+    const ownership = await resolveOrderCommercialId(user, input.commercialId);
+    if (!ownership.ok) {
+      return apiError(422, ownership.message);
     }
 
-    if (user.role !== "COMMERCIAL") {
-      const commercial = await db.orm.public.User.first({ id: commercialId });
-      if (!commercial || commercial.role !== "COMMERCIAL") {
-        return apiError(422, "Le commercial responsable est invalide.");
-      }
-    }
-
-    const result = await createOrder(input, commercialId);
+    const result = await createOrder(input, ownership.commercialId);
 
     if (!result.ok) {
       return apiError(409, "Un ou plusieurs produits ne sont plus disponibles.", {

@@ -1,8 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { orderListQueryOptions } from "@/lib/query/orders";
 import {
   ORDER_STATUS_BADGES,
   ORDER_STATUS_LABELS,
@@ -12,7 +10,6 @@ import {
   formatReductionLabel,
   lineTotal,
   orderFinancials,
-  toClientOrder,
   type ClientOrder,
 } from "../order-ui";
 
@@ -23,21 +20,8 @@ export function OrdersPanel({
   currentUserId: number;
   initialOrders: ClientOrder[];
 }) {
-  const ordersQuery = useQuery(
-    orderListQueryOptions(
-      currentUserId,
-      "COMMERCIAL",
-      { limit: 100 },
-      { data: initialOrders, nextCursor: null }
-    )
-  );
-  const orders = (ordersQuery.data?.data ?? initialOrders).map(toClientOrder);
+  const [orders] = useState<ClientOrder[]>(initialOrders);
   const [selected, setSelected] = useState<ClientOrder | null>(null);
-  const refreshMessage = ordersQuery.isFetching
-    ? "Actualisation des commandes…"
-    : ordersQuery.dataUpdatedAt
-      ? `Dernière mise à jour : ${new Date(ordersQuery.dataUpdatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-      : "";
 
   // Categorize orders by status
   const activeOrders = useMemo(
@@ -64,14 +48,12 @@ export function OrdersPanel({
         <p className="muted" style={{ padding: "2rem", textAlign: "center" }}>
           Aucune commande trouvée.
         </p>
-        {refreshMessage ? <p className="muted" role="status">{refreshMessage}</p> : null}
       </section>
     );
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
-      {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
       {activeOrders.length > 0 ? (
         <section className="card">
           <h2 style={{ marginBottom: "1rem" }}>

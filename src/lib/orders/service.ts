@@ -2,7 +2,7 @@ import { or } from "@prisma/orm-postgres/orm-client";
 import { db } from "@/prisma/db";
 import type { SafeOrder, SafeOrderItem, SafeOrderUser } from "./types";
 import { createOrderSchema, type CreateOrderInput } from "./validation";
-import type { UserRole } from "@/lib/auth/types";
+import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
 import { canCancelOrders } from "@/lib/auth/permissions";
 
 type OrderRow = {
@@ -80,6 +80,52 @@ function withOrderIncludes(query: any) {
 export type CreateOrderResult =
   | { ok: true; order: SafeOrder }
   | { ok: false; reason: "unavailable_products"; productIds: number[] };
+
+export type ResolveOrderCommercialResult =
+  | { ok: true; commercialId: number }
+  | { ok: false; message: string };
+
+/**
+ * Resolves the authoritative order owner (`Order.commercialId`) for an authenticated order creator:
+ * - `COMMERCIAL`: always self (`actor.id`).
+ * - `SUPERADMIN`: defaults to self (`actor.id`) when omitted or self-targeted; otherwise must target a valid `COMMERCIAL`.
+ * - `ORDER_MANAGER`: must explicitly specify an existing `COMMERCIAL` user.
+ */
+export async function resolveOrderCommercialId(
+  actor: Pick<SafeUser, "id" | "role">,
+  requestedCommercialId?: number
+): Promise<ResolveOrderCommercialResult> {
+  if (actor.role === "COMMERCIAL") {
+    return { ok: true, commercialId: actor.id };
+  }
+
+  if (actor.role === "SUPERADMIN") {
+    if (requestedCommercialId === undefined || requestedCommercialId === actor.id) {
+      return { ok: true, commercialId: actor.id };
+    }
+    const target = await db.orm.public.User.first({ id: requestedCommercialId });
+    if (!target || target.role !== "COMMERCIAL") {
+      return { ok: false, message: "Le commercial responsable est invalide." };
+    }
+    return { ok: true, commercialId: target.id };
+  }
+
+  if (actor.role === "ORDER_MANAGER") {
+    if (!requestedCommercialId) {
+      return {
+        ok: false,
+        message: "Un commercial responsable est requis pour cette commande.",
+      };
+    }
+    const target = await db.orm.public.User.first({ id: requestedCommercialId });
+    if (!target || target.role !== "COMMERCIAL") {
+      return { ok: false, message: "Le commercial responsable est invalide." };
+    }
+    return { ok: true, commercialId: target.id };
+  }
+
+  throw new AuthorizationError("Ce rôle ne peut pas créer de commande.");
+}
 
 export async function createOrder(
   input: CreateOrderInput,

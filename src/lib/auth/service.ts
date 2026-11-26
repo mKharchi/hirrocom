@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { or } from "@prisma/orm-postgres/orm-client";
 import { cookies } from "next/headers";
 import { db } from "@/prisma/db";
 import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "./session-cookie";
@@ -119,6 +120,18 @@ export async function listUsers(limit: number, cursor?: number) {
     data: users,
     nextCursor: hasNextPage ? users.at(-1)?.id ?? null : null,
   };
+}
+
+/**
+ * Lists safe user summaries eligible to own an order (`COMMERCIAL` and `SUPERADMIN`).
+ */
+export async function listOrderOwnerCandidates(): Promise<SafeUser[]> {
+  const rows = await db.orm.public.User.where((user) =>
+    or(user.role.eq("COMMERCIAL"), user.role.eq("SUPERADMIN"))
+  )
+    .orderBy((user) => user.name.asc())
+    .all();
+  return rows.map(toSafeUser);
 }
 
 export function parsePagination(searchParams: URLSearchParams) {

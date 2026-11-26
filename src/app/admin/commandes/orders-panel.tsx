@@ -1,14 +1,31 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { SafeUser } from "@/lib/auth/types";
-import type { UserRole } from "@/lib/auth/types";
+import { OrderCatalogue } from "@/app/components/order-catalogue";
+import { OrderCart } from "@/app/components/order-cart";
+import type { SafeUser, UserRole } from "@/lib/auth/types";
+import {
+  addToCart,
+  calculatePreviewSubtotal,
+  computeOrderReduction,
+  decrementCartLine,
+  formatOrderAmount,
+  formatReductionLabel,
+  getReductionFieldError,
+  incrementCartLine,
+  normalizeReductionAmountInput,
+  removeFromCart,
+  setCartLineQuantity,
+  type CartLine,
+} from "@/lib/orders/cart";
 import type { SafeOrder } from "@/lib/orders/types";
+import type { SafeProduct } from "@/lib/products/types";
 import { buildOrderListQueryFn } from "@/lib/query/orders";
-import { orderKeys } from "@/lib/query/keys";
+import { orderKeys, productKeys } from "@/lib/query/keys";
 import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
+import { ALGERIA_WILAYAS, getCommunesForWilaya } from "@/lib/geo/algeria";
 
 type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
   createdAt: string;
@@ -126,12 +143,52 @@ function formatDateTime(value: string) {
 }
 
 function formatMoney(value: string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return `${value} DA`;
-  return `${amount.toLocaleString("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} DA`;
+  return formatOrderAmount(value);
+}
+
+function extractFirstValidationError(details: Record<string, unknown> | null): string | null {
+  if (!details) return null;
+  const fieldErrors = asRecord(details.fieldErrors);
+  if (fieldErrors) {
+    for (const messages of Object.values(fieldErrors)) {
+      if (Array.isArray(messages) && typeof messages[0] === "string" && messages[0].trim()) {
+        return messages[0];
+      }
+    }
+  }
+  const formErrors = details.formErrors;
+  if (Array.isArray(formErrors) && typeof formErrors[0] === "string" && formErrors[0].trim()) {
+    return formErrors[0];
+  }
+  return null;
+}
+
+function readCreateOrderError(
+  status: number,
+  payload: unknown,
+  productsById: ReadonlyMap<number, SafeProduct>
+): string {
+  const record = asRecord(payload);
+  const error = asRecord(record?.error);
+  const details = asRecord(error?.details);
+
+  if (status === 409) {
+    const productIds = Array.isArray(details?.productIds)
+      ? details.productIds.filter((id): id is number => typeof id === "number")
+      : [];
+    if (productIds.length > 0) {
+      const labels = productIds.map((id) => {
+        const product = productsById.get(id);
+        return product ? `${product.name} (#${id})` : `#${id}`;
+      });
+      return `Un ou plusieurs produits ne sont plus disponibles : ${labels.join(", ")}.`;
+    }
+  }
+
+  const fieldMessage = extractFirstValidationError(details);
+  if (fieldMessage) return fieldMessage;
+
+  return readErrorMessage(payload, "La commande n'a pas pu être créée.");
 }
 
 function buildParams(filters: OrderFilters, cursor?: number) {
@@ -154,6 +211,7 @@ export function AdminOrdersPanel({
   initialOrders,
   initialNextCursor,
   commercials,
+  owners,
   userRole,
   canCreateOrder,
   canExport,
@@ -163,12 +221,14 @@ export function AdminOrdersPanel({
   initialOrders: SafeOrder[];
   initialNextCursor: number | null;
   commercials: SafeUser[];
+  owners?: SafeUser[];
   userRole: UserRole;
   canCreateOrder: boolean;
   canExport: boolean;
   canBulkShip: boolean;
 }) {
   const router = useRouter();
+  const ownerOptions = owners ?? commercials;
 
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
 
@@ -446,17 +506,18 @@ export function AdminOrdersPanel({
           </label>
 
           <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
-            Commercial
+            Responsable
             <select
               value={filters.commercialId}
               onChange={(event) => updateFilter("commercialId", event.target.value)}
               style={selectStyle}
-              aria-label="Filtrer par commercial"
+              aria-label="Filtrer par responsable"
             >
-              <option value="">Tous les commerciaux</option>
-              {commercials.map((commercial) => (
-                <option key={commercial.id} value={commercial.id}>
-                  {commercial.name}
+              <option value="">Tous les responsables</option>
+              {ownerOptions.map((owner) => (
+                <option key={owner.id} value={owner.id}>
+                  {owner.name}
+                  {owner.role === "SUPERADMIN" ? " (Superadmin)" : ""}
                 </option>
               ))}
             </select>
@@ -558,7 +619,7 @@ export function AdminOrdersPanel({
                   <th>Date</th>
                   <th>Client</th>
                   <th>Livraison</th>
-                  <th>Commercial</th>
+                  <th>Responsable</th>
                   <th>Préparateur</th>
                   <th>Total</th>
                   <th>Statut</th>
@@ -721,7 +782,7 @@ export function AdminOrdersPanel({
                         </span>
                       </div>
                       <div className="table-card-field">
-                        <span className="table-card-label">Commercial</span>
+                        <span className="table-card-label">Responsable</span>
                         <span className="table-card-value">{order.commercial?.name ?? "—"}</span>
                       </div>
                       <div className="table-card-field">
@@ -866,7 +927,7 @@ export function AdminOrdersPanel({
                 </p>
               </div>
               <div>
-                <p className="muted" style={labelStyle}>Commercial</p>
+                <p className="muted" style={labelStyle}>Responsable</p>
                 <p style={valueStyle}>{detailOrder.commercial?.name ?? "—"}</p>
               </div>
               <div>
@@ -1008,183 +1069,546 @@ export function AdminOrdersPanel({
         </div>
       ) : null}
 
-      {/* Order creation placeholder (shown when canCreateOrder) */}
+      {/* Manager Order-Creation Modal */}
       {showCreateForm ? (
-        <div style={overlayStyle} role="presentation" onClick={() => setShowCreateForm(false)}>
-          <div
-            style={{ ...modalStyle, maxWidth: "520px" }}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-create-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="order-create-title">Nouvelle commande</h2>
-            <p className="muted">Utilisez le catalogue produits et le formulaire de commande pour créer une commande au nom d&apos;un commercial.</p>
-            <ManagerOrderCreateForm
-              commercials={commercials}
-              userRole={userRole}
-              onSuccess={() => {
-                setShowCreateForm(false);
-                void ordersQuery.refetch();
-                router.refresh();
-              }}
-              onCancel={() => setShowCreateForm(false)}
-            />
-          </div>
-        </div>
+        <ManagerOrderCreateDialog
+          userId={userId}
+          commercials={commercials}
+          userRole={userRole}
+          onSuccess={(createdOrderId) => {
+            setShowCreateForm(false);
+            setBulkSummary(`Commande #${createdOrderId} créée avec succès.`);
+            void ordersQuery.refetch();
+            router.refresh();
+          }}
+          onClose={() => setShowCreateForm(false)}
+        />
       ) : null}
     </div>
   );
 }
 
-// Inline order creation form for managers
+const PHONE_PATTERN = /^[0-9+()\s-]{6,20}$/;
+
+function ManagerOrderCreateDialog({
+  userId,
+  commercials,
+  userRole,
+  onSuccess,
+  onClose,
+}: {
+  userId: number;
+  commercials: SafeUser[];
+  userRole: UserRole;
+  onSuccess: (createdOrderId: number) => void;
+  onClose: () => void;
+}) {
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    modalRef.current?.focus();
+  }, []);
+
+  return (
+    <div
+      className="manager-order-overlay"
+      role="presentation"
+      onClick={onClose}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={modalRef}
+        className="manager-order-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="order-create-title"
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="manager-order-modal-header">
+          <div>
+            <h2 id="order-create-title" style={{ marginBottom: ".25rem" }}>
+              Nouvelle commande
+            </h2>
+            <p className="muted" style={{ marginBottom: 0, fontSize: ".9rem" }}>
+              {userRole === "SUPERADMIN"
+                ? "Sélectionnez des produits dans le catalogue puis complétez les informations de commande (vous êtes responsable par défaut)."
+                : "Sélectionnez des produits dans le catalogue puis attribuez un commercial responsable."}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button-secondary button-small"
+            onClick={onClose}
+            aria-label="Fermer la fenêtre de création de commande"
+          >
+            Fermer
+          </button>
+        </div>
+
+        <ManagerOrderCreateForm
+          userId={userId}
+          commercials={commercials}
+          userRole={userRole}
+          onSuccess={onSuccess}
+          onCancel={onClose}
+        />
+      </div>
+    </div>
+  );
+}
+
+async function fetchAvailableProducts(): Promise<SafeProduct[]> {
+  const response = await fetch("/api/v1/products?available=true&limit=100", {
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(payload?.data)) {
+    throw new Error(
+      readErrorMessage(payload, "Impossible de charger le catalogue produits.")
+    );
+  }
+  return (payload.data as SafeProduct[]).filter((product) => product.isAvailable);
+}
+
 function ManagerOrderCreateForm({
+  userId,
   commercials,
   userRole,
   onSuccess,
   onCancel,
 }: {
+  userId: number;
   commercials: SafeUser[];
   userRole: UserRole;
-  onSuccess: () => void;
+  onSuccess: (createdOrderId: number) => void;
   onCancel: () => void;
 }) {
+  const formId = useId();
+  const isSuperadmin = userRole === "SUPERADMIN";
+  const requiresCommercial = !isSuperadmin && userRole !== "COMMERCIAL";
+
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [products, setProducts] = useState<{ id: number; name: string; price: string }[]>([]);
-  const [productsLoaded, setProductsLoaded] = useState(false);
-  const [items, setItems] = useState<{ productId: number; quantity: number }[]>([]);
+  const [cartSnapshots, setCartSnapshots] = useState<Record<number, SafeProduct>>({});
+  const [cart, setCart] = useState<CartLine[]>([]);
   const [commercialId, setCommercialId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [wilaya, setWilaya] = useState("");
   const [commune, setCommune] = useState("");
+  const [reductionInput, setReductionInput] = useState("0");
 
-  async function loadProducts() {
-    if (productsLoaded) return;
-    const res = await fetch("/api/v1/products?limit=200", { cache: "no-store" });
-    const payload = await res.json().catch(() => null);
-    if (res.ok && Array.isArray(payload?.data)) {
-      setProducts(payload.data.filter((p: { isAvailable: boolean }) => p.isAvailable));
+  const communesOptions = useMemo(
+    () => getCommunesForWilaya(wilaya),
+    [wilaya]
+  );
+  const productsQuery = useQuery({
+    queryKey: productKeys.list(userId, userRole, { available: "true", limit: 100 }),
+    queryFn: fetchAvailableProducts,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+  const productsLoading = productsQuery.isPending || productsQuery.isFetching;
+  const productsError =
+    productsQuery.error instanceof Error ? productsQuery.error.message : "";
+
+  const productsById = useMemo(() => {
+    const map = new Map<number, SafeProduct>();
+    for (const cached of Object.values(cartSnapshots)) {
+      map.set(cached.id, { ...cached, isAvailable: false });
     }
-    setProductsLoaded(true);
+    for (const product of products) {
+      map.set(product.id, product);
+    }
+    return map;
+  }, [cartSnapshots, products]);
+
+  const previewSubtotal = useMemo(
+    () => calculatePreviewSubtotal(cart, productsById),
+    [cart, productsById]
+  );
+
+  const normalizedReductionInput = normalizeReductionAmountInput(reductionInput);
+
+  const reductionPreview = useMemo(
+    () => computeOrderReduction(previewSubtotal, "FIXED", normalizedReductionInput),
+    [previewSubtotal, normalizedReductionInput]
+  );
+
+  const reductionInputError = getReductionFieldError(
+    "FIXED",
+    reductionInput,
+    previewSubtotal
+  );
+
+  function handleAddProduct(productId: number) {
+    const product = productsById.get(productId);
+    if (product) {
+      setCartSnapshots((prev) => ({ ...prev, [productId]: product }));
+    }
+    setCart((prev) => addToCart(prev, productId, 1));
+    setError("");
   }
 
-  function addItem(productId: number) {
-    setItems((prev) => {
-      const existing = prev.find((i) => i.productId === productId);
-      if (existing) return prev.map((i) => i.productId === productId ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { productId, quantity: 1 }];
-    });
+  function handleIncrement(productId: number) {
+    setCart((prev) => incrementCartLine(prev, productId));
+    setError("");
   }
 
-  function removeItem(productId: number) {
-    setItems((prev) => prev.filter((i) => i.productId !== productId));
+  function handleDecrement(productId: number) {
+    setCart((prev) => decrementCartLine(prev, productId));
+    setError("");
   }
 
-  function updateQty(productId: number, qty: number) {
-    if (qty < 1) { removeItem(productId); return; }
-    setItems((prev) => prev.map((i) => i.productId === productId ? { ...i, quantity: qty } : i));
+  function handleSetQuantity(productId: number, quantity: number) {
+    setCart((prev) => setCartLineQuantity(prev, productId, quantity));
+    setError("");
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!commercialId && userRole !== "COMMERCIAL") {
+  function handleRemove(productId: number) {
+    setCart((prev) => removeFromCart(prev, productId));
+    setError("");
+  }
+
+  function resetState() {
+    setCart([]);
+    setCartSnapshots({});
+    setCommercialId("");
+    setCustomerName("");
+    setCustomerPhone("");
+    setWilaya("");
+    setCommune("");
+    setReductionInput("0");
+    setError("");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (requiresCommercial && !commercialId) {
       setError("Veuillez sélectionner un commercial responsable.");
       return;
     }
-    if (items.length === 0) {
-      setError("Ajoutez au moins un produit.");
+    if (cart.length === 0) {
+      setError("Ajoutez au moins un produit au panier.");
       return;
     }
+    if (customerName.trim().length < 2) {
+      setError("Le nom du client doit comporter au moins 2 caractères.");
+      return;
+    }
+    if (!PHONE_PATTERN.test(customerPhone.trim())) {
+      setError("Le numéro de téléphone est invalide.");
+      return;
+    }
+    if (wilaya.trim().length < 2) {
+      setError("La wilaya est requise.");
+      return;
+    }
+    if (commune.trim().length < 2) {
+      setError("La commune est requise.");
+      return;
+    }
+    if (reductionInputError) {
+      setError("");
+      return;
+    }
+
     setPending(true);
     setError("");
-    const body: Record<string, unknown> = {
-      items,
-      customerName,
-      customerPhone,
-      wilaya,
-      commune,
-      commercialId: commercialId ? Number(commercialId) : undefined,
+
+    const reductionValue = Number(normalizedReductionInput.trim());
+
+    const body: {
+      items: CartLine[];
+      customerName: string;
+      customerPhone: string;
+      wilaya: string;
+      commune: string;
+      commercialId?: number;
+      reductionType: "FIXED";
+      reductionValue: number;
+    } = {
+      items: cart.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+      })),
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      wilaya: wilaya.trim(),
+      commune: commune.trim(),
+      reductionType: "FIXED",
+      reductionValue,
     };
-    const res = await fetch("/api/v1/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const payload = await res.json().catch(() => null);
-    setPending(false);
-    if (!res.ok) {
-      setError(payload?.error?.message ?? "La commande n'a pas pu être créée.");
-      return;
+
+    if (commercialId) {
+      body.commercialId = Number(commercialId);
     }
-    onSuccess();
+
+    try {
+      const response = await fetch("/api/v1/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setError(readCreateOrderError(response.status, payload, productsById));
+        if (response.status === 409) {
+          void productsQuery.refetch();
+        }
+        return;
+      }
+
+      const record = asRecord(payload);
+      const data = asRecord(record?.data);
+      const createdId = typeof data?.id === "number" ? data.id : 0;
+
+      resetState();
+      onSuccess(createdId);
+    } catch {
+      setError("Une erreur inattendue est survenue lors de la création de la commande.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <form className="stack" style={{ gap: "1rem", marginTop: "1rem" }} onSubmit={handleSubmit}>
-      <label>
-        Commercial responsable
-        <select
-          value={commercialId}
-          onChange={(e) => setCommercialId(e.target.value)}
-          required
-          style={{ width: "100%", marginTop: ".35rem", padding: ".7rem .75rem", border: "1px solid var(--border)", borderRadius: "8px", background: "white", font: "inherit" }}
+    <div className="manager-order-layout">
+      <OrderCatalogue
+        products={products}
+        cart={cart}
+        onAdd={handleAddProduct}
+        loading={productsLoading}
+        error={productsError}
+        onRetry={() => void productsQuery.refetch()}
+        disabled={pending}
+      />
+
+      <OrderCart
+        cart={cart}
+        productsById={productsById}
+        onIncrement={handleIncrement}
+        onDecrement={handleDecrement}
+        onSetQuantity={handleSetQuantity}
+        onRemove={handleRemove}
+        disabled={pending}
+      >
+        <form
+          className="stack"
+          style={{ gap: ".75rem", marginTop: ".35rem" }}
+          onSubmit={handleSubmit}
+          noValidate
         >
-          <option value="">— Sélectionner un commercial —</option>
-          {commercials.map((c) => (
-            <option key={c.id} value={c.id}>{c.name} (@{c.username})</option>
-          ))}
-        </select>
-      </label>
-      <label>Nom du client<input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required minLength={2} /></label>
-      <label>Téléphone<input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} required /></label>
-      <label>Wilaya<input value={wilaya} onChange={(e) => setWilaya(e.target.value)} required /></label>
-      <label>Commune<input value={commune} onChange={(e) => setCommune(e.target.value)} required /></label>
+          <label htmlFor={`${formId}-owner`}>
+            {isSuperadmin ? "Responsable de la commande" : "Commercial responsable"}
+            <select
+              id={`${formId}-owner`}
+              value={commercialId}
+              onChange={(event) => setCommercialId(event.target.value)}
+              required={requiresCommercial}
+              disabled={pending}
+              style={selectStyle}
+            >
+              <option value="">
+                {isSuperadmin
+                  ? "Moi-même (Superadmin)"
+                  : "— Sélectionner un commercial —"}
+              </option>
+              {commercials.map((commercial) => (
+                <option key={commercial.id} value={commercial.id}>
+                  {commercial.name} (@{commercial.username})
+                </option>
+              ))}
+            </select>
+          </label>
 
-      <div>
-        <button type="button" className="button-secondary" style={{ fontSize: ".85rem", marginBottom: ".6rem" }} onClick={loadProducts}>
-          {productsLoaded ? "Produits chargés" : "Charger les produits"}
-        </button>
-        {products.length > 0 ? (
-          <div style={{ maxHeight: "200px", overflowY: "auto", border: "1px solid var(--border)", borderRadius: "8px", padding: ".5rem" }}>
-            {products.map((p) => {
-              const item = items.find((i) => i.productId === p.id);
-              return (
-                <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: ".3rem .5rem", gap: ".5rem" }}>
-                  <span style={{ flex: 1 }}>{p.name} <span className="muted" style={{ fontSize: ".8rem" }}>{p.price} DA</span></span>
-                  {item ? (
-                    <div style={{ display: "flex", gap: ".3rem", alignItems: "center" }}>
-                      <button type="button" onClick={() => updateQty(p.id, item.quantity - 1)} style={{ padding: ".2rem .5rem" }}>−</button>
-                      <span>{item.quantity}</span>
-                      <button type="button" onClick={() => updateQty(p.id, item.quantity + 1)} style={{ padding: ".2rem .5rem" }}>+</button>
-                    </div>
-                  ) : (
-                    <button type="button" onClick={() => addItem(p.id)} style={{ padding: ".2rem .6rem", fontSize: ".8rem" }}>Ajouter</button>
-                  )}
-                </div>
-              );
-            })}
+          <label htmlFor={`${formId}-name`}>
+            Nom du client
+            <input
+              id={`${formId}-name`}
+              name="customerName"
+              autoComplete="name"
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              required
+              minLength={2}
+              maxLength={150}
+              disabled={pending}
+              placeholder="ex: Amina Benali"
+            />
+          </label>
+
+          <label htmlFor={`${formId}-phone`}>
+            Téléphone
+            <input
+              id={`${formId}-phone`}
+              name="customerPhone"
+              type="tel"
+              autoComplete="tel"
+              value={customerPhone}
+              onChange={(event) => setCustomerPhone(event.target.value)}
+              required
+              pattern="[0-9+()\s-]{6,20}"
+              disabled={pending}
+              placeholder="ex: 0550 12 34 56"
+            />
+          </label>
+          <label htmlFor={`${formId}-wilaya`}>
+            Wilaya
+            <select
+              id={`${formId}-wilaya`}
+              name="wilaya"
+              required
+              value={wilaya}
+              disabled={pending}
+              onChange={(e) => {
+                setWilaya(e.target.value);
+                setCommune("");
+              }}
+              aria-label="Sélectionner une wilaya"
+            >
+              <option value="">Sélectionnez une wilaya…</option>
+              {ALGERIA_WILAYAS.map((w) => (
+                <option key={w.code} value={w.name}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label htmlFor={`${formId}-commune`}>
+            Commune
+            <select
+              id={`${formId}-commune`}
+              name="commune"
+              required
+              value={commune}
+              onChange={(e) => setCommune(e.target.value)}
+              disabled={pending || !wilaya}
+              aria-label="Sélectionner une commune"
+            >
+              <option value="">
+                {wilaya
+                  ? "Sélectionnez une commune…"
+                  : "Sélectionnez d'abord une wilaya"}
+              </option>
+              {communesOptions.map((communeName) => (
+                <option key={communeName} value={communeName}>
+                  {communeName}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div
+            style={{
+              border: "1px solid var(--border)",
+              borderRadius: "10px",
+              padding: "0.75rem 0.9rem",
+            }}
+          >
+            <label htmlFor={`${formId}-reduction`} style={{ marginBottom: 0 }}>
+              Réduction commerciale DA
+              <input
+                id={`${formId}-reduction`}
+                name="reductionValue"
+                type="number"
+                min={0}
+                step="1"
+                max={previewSubtotal}
+                inputMode="decimal"
+                value={reductionInput}
+                onChange={(event) => {
+                  setReductionInput(event.target.value);
+                  setError("");
+                }}
+                disabled={pending}
+                placeholder="ex: 500"
+              />
+            </label>
+            {reductionInputError ? (
+              <span
+                className="form-error"
+                role="alert"
+                style={{ display: "block", marginTop: "0.35rem" }}
+              >
+                {reductionInputError}
+              </span>
+            ) : null}
           </div>
-        ) : null}
-      </div>
 
-      {items.length > 0 ? (
-        <div style={{ padding: ".5rem .75rem", background: "#f5f7ff", borderRadius: "8px", fontSize: ".85rem" }}>
-          <strong>Articles sélectionnés :</strong>{" "}
-          {items.map((i) => {
-            const p = products.find((pr) => pr.id === i.productId);
-            return p ? `${p.name} ×${i.quantity}` : `#${i.productId} ×${i.quantity}`;
-          }).join(", ")}
-        </div>
-      ) : null}
+          <div style={{ display: "grid", gap: "0.35rem", fontSize: "0.9rem" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: "0.75rem",
+              }}
+            >
+              <span className="muted">Sous-total</span>
+              <span>{formatOrderAmount(reductionPreview.subtotal)}</span>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: "0.75rem",
+              }}
+            >
+              <span className="muted">
+                {formatReductionLabel(
+                  "FIXED",
+                  reductionInput.trim() === ""
+                    ? null
+                    : Number(normalizedReductionInput)
+                )}
+              </span>
+              <span>
+                {reductionPreview.reductionAmount > 0
+                  ? `− ${formatOrderAmount(reductionPreview.reductionAmount)}`
+                  : formatOrderAmount(0)}
+              </span>
+            </div>
+          </div>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <div style={{ display: "flex", gap: ".6rem", marginTop: ".5rem" }}>
-        <button type="submit" disabled={pending}>{pending ? "Création…" : "Créer la commande"}</button>
-        <button type="button" className="button-secondary" onClick={onCancel}>Annuler</button>
-      </div>
-    </form>
+          <div className="cart-total" style={{ fontSize: "1rem", marginTop: 0 }}>
+            <span>Total à payer</span>
+            <span>{formatOrderAmount(reductionPreview.total)}</span>
+          </div>
+
+          {error ? (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <div style={{ display: "flex", gap: ".6rem", marginTop: ".35rem", flexWrap: "wrap" }}>
+            <button type="submit" disabled={pending} style={{ flex: 1 }}>
+              {pending ? "Création…" : "Créer la commande"}
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={pending}
+              onClick={onCancel}
+            >
+              Annuler
+            </button>
+          </div>
+        </form>
+      </OrderCart>
+    </div>
   );
 }
 

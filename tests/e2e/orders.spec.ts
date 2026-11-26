@@ -1,4 +1,4 @@
-import { expect, request as playwrightRequest, test } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type Page } from "@playwright/test";
 import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/prisma/db";
 
@@ -22,7 +22,19 @@ async function makeContext(username: string) {
   return context;
 }
 
-test.describe("order workflow API", () => {
+async function loginInBrowser(page: Page, username: string) {
+  await page.goto("/connexion");
+  await page.getByLabel("Nom d'utilisateur").fill(username);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).not.toHaveURL(/\/connexion$/);
+}
+
+test.describe("order workflow API and manager order creation", () => {
+  let adminId = 0;
+  let commercialAId = 0;
+  let stockManagerId = 0;
+
   test.beforeAll(async () => {
     test.setTimeout(120_000);
     await cleanDatabase();
@@ -34,13 +46,17 @@ test.describe("order workflow API", () => {
       passwordHash,
       role: "SUPERADMIN",
     });
-    await db.orm.public.User.create({
+    adminId = admin.id;
+
+    const commA = await db.orm.public.User.create({
       name: "Commercial A",
       username: "commercial-a",
       passwordHash,
       role: "COMMERCIAL",
       createdById: admin.id,
     });
+    commercialAId = commA.id;
+
     await db.orm.public.User.create({
       name: "Commercial B",
       username: "commercial-b",
@@ -48,6 +64,21 @@ test.describe("order workflow API", () => {
       role: "COMMERCIAL",
       createdById: admin.id,
     });
+    await db.orm.public.User.create({
+      name: "Gestionnaire Commandes",
+      username: "order-manager",
+      passwordHash,
+      role: "ORDER_MANAGER",
+      createdById: admin.id,
+    });
+    const sm = await db.orm.public.User.create({
+      name: "Gestionnaire Stock",
+      username: "stock-manager",
+      passwordHash,
+      role: "STOCK_MANAGER",
+      createdById: admin.id,
+    });
+    stockManagerId = sm.id;
 
     await db.orm.public.Product.create({
       id: 7001,
@@ -63,17 +94,26 @@ test.describe("order workflow API", () => {
       isAvailable: true,
       createdById: admin.id,
     });
+    await db.orm.public.Product.create({
+      id: 7003,
+      name: "SucreRupture 1kg",
+      price: "150.00",
+      isAvailable: false,
+      createdById: admin.id,
+    });
   });
 
   test.afterAll(async () => {
     await cleanDatabase();
   });
 
-  test("commercial order lifecycle, role scoping, shipment and export", async () => {
-    const [commercialA, commercialB, admin] = await Promise.all([
+  test("commercial order lifecycle, role scoping, superadmin self-ownership, shipment and export", async () => {
+    const [commercialA, commercialB, admin, orderManager, stockManager] = await Promise.all([
       makeContext("commercial-a"),
       makeContext("commercial-b"),
       makeContext("admin"),
+      makeContext("order-manager"),
+      makeContext("stock-manager"),
     ]);
 
     try {
@@ -89,7 +129,21 @@ test.describe("order workflow API", () => {
       });
       expect(invalid.status()).toBe(422);
 
-      const adminCreate = await admin.post("/api/v1/orders", {
+      // STOCK_MANAGER cannot create orders (403).
+      const stockCreate = await stockManager.post("/api/v1/orders", {
+        data: {
+          items: [{ productId: 7001, quantity: 1 }],
+          commercialId: commercialAId,
+          customerName: "Amine Bensalem",
+          customerPhone: "0550 12 34 56",
+          wilaya: "Alger",
+          commune: "Bab Ezzouar",
+        },
+      });
+      expect(stockCreate.status()).toBe(403);
+
+      // ORDER_MANAGER must specify a valid COMMERCIAL (422 if omitted or non-commercial).
+      const omMissingCommercial = await orderManager.post("/api/v1/orders", {
         data: {
           items: [{ productId: 7001, quantity: 1 }],
           customerName: "Amine Bensalem",
@@ -98,7 +152,52 @@ test.describe("order workflow API", () => {
           commune: "Bab Ezzouar",
         },
       });
-      expect(adminCreate.status()).toBe(403);
+      expect(omMissingCommercial.status()).toBe(422);
+
+      // SUPERADMIN omitting commercialId self-assigns as responsible owner (201).
+      const superadminSelf = await admin.post("/api/v1/orders", {
+        data: {
+          items: [{ productId: 7001, quantity: 1 }],
+          customerName: "Client Direct Admin",
+          customerPhone: "0550 99 88 77",
+          wilaya: "Alger",
+          commune: "Hydra",
+        },
+      });
+      expect(superadminSelf.status()).toBe(201);
+      const superadminOrder = (await superadminSelf.json()).data;
+      expect(superadminOrder.commercialId).toBe(adminId);
+      expect(superadminOrder.commercial).toMatchObject({ id: adminId, name: "Administrateur" });
+
+      // Superadmin-owned order is NOT leaked into commercials' private lists.
+      const commAListBefore = (await (await commercialA.get("/api/v1/orders")).json()).data;
+      expect(commAListBefore.some((o: { id: number }) => o.id === superadminOrder.id)).toBe(false);
+
+      // SUPERADMIN delegating to valid COMMERCIAL succeeds (201), invalid ID fails (422).
+      const superadminDelegated = await admin.post("/api/v1/orders", {
+        data: {
+          items: [{ productId: 7002, quantity: 1 }],
+          commercialId: commercialAId,
+          customerName: "Client Délégué",
+          customerPhone: "0550 11 22 33",
+          wilaya: "Alger",
+          commune: "Kouba",
+        },
+      });
+      expect(superadminDelegated.status()).toBe(201);
+      expect((await superadminDelegated.json()).data.commercialId).toBe(commercialAId);
+
+      const superadminInvalidOwner = await admin.post("/api/v1/orders", {
+        data: {
+          items: [{ productId: 7002, quantity: 1 }],
+          commercialId: stockManagerId,
+          customerName: "Client Invalide",
+          customerPhone: "0550 11 22 33",
+          wilaya: "Alger",
+          commune: "Kouba",
+        },
+      });
+      expect(superadminInvalidOwner.status()).toBe(422);
 
       // Commercial A creates the order; prices/names come from the catalog.
       const created = await commercialA.post("/api/v1/orders", {
@@ -132,17 +231,18 @@ test.describe("order workflow API", () => {
       expect((await commercialA.get(`/api/v1/orders/${order.id}`)).status()).toBe(200);
       expect((await admin.get(`/api/v1/orders/${order.id}`)).status()).toBe(200);
 
-      // B claims the shared queue order; A can no longer claim or mark it ready.
-      const claimed = await commercialB.patch(`/api/v1/orders/${order.id}/claim`);
+      // Commercials cannot claim preparation; managers claim and mark orders ready.
+      expect((await commercialB.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(403);
+      const claimed = await stockManager.patch(`/api/v1/orders/${order.id}/claim`);
       expect(claimed.status()).toBe(200);
       expect((await claimed.json()).data).toMatchObject({
         status: "PREPARING",
-        preparedBy: { username: "commercial-b" },
+        preparedBy: { username: "stock-manager" },
       });
-      expect((await commercialA.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(409);
-      expect((await commercialA.patch(`/api/v1/orders/${order.id}/ready`)).status()).toBe(403);
+      expect((await orderManager.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(409);
+      expect((await orderManager.patch(`/api/v1/orders/${order.id}/ready`)).status()).toBe(403);
 
-      const ready = await commercialB.patch(`/api/v1/orders/${order.id}/ready`);
+      const ready = await stockManager.patch(`/api/v1/orders/${order.id}/ready`);
       expect(ready.status()).toBe(200);
       expect((await ready.json()).data.status).toBe("READY");
 
@@ -156,7 +256,8 @@ test.describe("order workflow API", () => {
       const aList = await commercialA.get("/api/v1/orders");
       expect(aList.status()).toBe(200);
       const aOrders = (await aList.json()).data;
-      expect(aOrders.map((entry: { id: number }) => entry.id)).toEqual([order.id]);
+      expect(aOrders.some((entry: { id: number }) => entry.id === order.id)).toBe(true);
+      expect(aOrders.some((entry: { id: number }) => entry.id === superadminOrder.id)).toBe(false);
 
       const bList = await commercialB.get("/api/v1/orders");
       expect((await bList.json()).data).toHaveLength(0);
@@ -190,8 +291,8 @@ test.describe("order workflow API", () => {
       const second = (await secondCreated.json()).data;
       expect(second.totalAmount).toBe("1500.00");
 
-      expect((await commercialB.patch(`/api/v1/orders/${second.id}/claim`)).status()).toBe(200);
-      expect((await commercialB.patch(`/api/v1/orders/${second.id}/ready`)).status()).toBe(200);
+      expect((await stockManager.patch(`/api/v1/orders/${second.id}/claim`)).status()).toBe(200);
+      expect((await stockManager.patch(`/api/v1/orders/${second.id}/ready`)).status()).toBe(200);
 
       const bulk = await admin.post("/api/v1/orders/ship-ready");
       expect(bulk.status()).toBe(200);
@@ -201,7 +302,191 @@ test.describe("order workflow API", () => {
       });
       expect((await commercialB.post("/api/v1/orders/ship-ready")).status()).toBe(403);
     } finally {
-      await Promise.all([commercialA.dispose(), commercialB.dispose(), admin.dispose()]);
+      await Promise.all([
+        commercialA.dispose(),
+        commercialB.dispose(),
+        admin.dispose(),
+        orderManager.dispose(),
+        stockManager.dispose(),
+      ]);
+    }
+  });
+
+  test("superadmin catalogue-and-cart order creation UI, conflict preservation, and small-screen layout", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    try {
+      await loginInBrowser(page, "admin");
+      await page.goto("/admin/commandes");
+
+      await page.getByRole("button", { name: "+ Nouvelle commande" }).click();
+      const dialog = page.getByRole("dialog", { name: "Nouvelle commande" });
+      await expect(dialog).toBeVisible();
+
+      // Unavailable products are not rendered as selectable cards; available ones have accessible icon buttons.
+      await expect(dialog.getByText("SucreRupture 1kg")).toHaveCount(0);
+      const addCafeButton = dialog.getByRole("button", {
+        name: "Ajouter Café Arabica 250g au panier",
+      });
+      await expect(addCafeButton).toBeVisible();
+
+      // Clicking add increments cart count and line quantity; decrementing from 1 removes line.
+      await addCafeButton.click();
+      await addCafeButton.click();
+      await expect(dialog.getByRole("heading", { name: /Panier\s*2\s*articles/ })).toBeVisible();
+      await expect(dialog.getByLabel("Quantité de Café Arabica 250g", { exact: true })).toHaveValue("2");
+      await expect(dialog.getByText(/Sous-total estimé/)).toBeVisible();
+
+      await dialog.getByRole("button", { name: "Diminuer la quantité de Café Arabica 250g" }).click();
+      await expect(dialog.getByLabel("Quantité de Café Arabica 250g", { exact: true })).toHaveValue("1");
+
+      // Also verify decrementing from 1 removes the line cleanly.
+      await dialog.getByRole("button", { name: "Retirer Café Arabica 250g du panier" }).click();
+      await expect(dialog.getByRole("heading", { name: /Panier\s*0\s*article/ })).toBeVisible();
+      await addCafeButton.click();
+      await expect(dialog.getByLabel("Quantité de Café Arabica 250g", { exact: true })).toHaveValue("1");
+
+      // Superadmin defaults owner to self ("Moi-même (Superadmin)") without requiring commercial selection.
+      const ownerSelect = dialog.getByLabel("Responsable de la commande");
+      await expect(ownerSelect).toHaveValue("");
+      await expect(ownerSelect.locator("option[value='']")).toHaveText("Moi-même (Superadmin)");
+
+      await dialog.getByLabel("Nom du client").fill("Nadia Mansouri");
+      await dialog.getByLabel("Téléphone").fill("0550 22 33 44");
+      await dialog.getByLabel("Wilaya").selectOption("Oran");
+      await dialog.getByLabel("Commune").selectOption("Bir El Djir");
+
+      // Reduction defaults to 0 and validates against subtotal like the commercial form.
+      const reductionField = dialog.getByLabel("Réduction commerciale DA");
+      await expect(reductionField).toHaveValue("0");
+      await reductionField.fill("900");
+      await expect(dialog.getByRole("alert")).toContainText("sous-total");
+      await reductionField.fill("100");
+      await expect(dialog.getByText(/Total à payer/)).toBeVisible();
+      await expect(dialog.getByText("500,00 DA").first()).toBeVisible();
+
+      // Mock a 409 conflict once to verify form/cart preservation + product refetch.
+      let conflictTriggered = false;
+      let refetchedProductsAfterConflict = false;
+      await page.route("**/api/v1/orders", async (route) => {
+        if (!conflictTriggered && route.request().method() === "POST") {
+          conflictTriggered = true;
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: {
+                message: "Un ou plusieurs produits ne sont plus disponibles.",
+                details: { productIds: [7001] },
+              },
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      });
+
+      const productRefetchPromise = page.waitForResponse(
+        (res) => res.url().includes("/api/v1/products") && res.status() === 200
+      );
+      await dialog.getByRole("button", { name: "Créer la commande" }).click();
+      await productRefetchPromise;
+      refetchedProductsAfterConflict = true;
+
+      expect(conflictTriggered).toBe(true);
+      expect(refetchedProductsAfterConflict).toBe(true);
+      await expect(dialog.getByRole("alert")).toContainText("Café Arabica 250g");
+      await expect(dialog.getByLabel("Nom du client")).toHaveValue("Nadia Mansouri");
+      await expect(dialog.getByLabel("Quantité de Café Arabica 250g", { exact: true })).toHaveValue("1");
+
+      // Submit again cleanly (route now continues to real backend).
+      await dialog.getByRole("button", { name: "Créer la commande" }).click();
+      await expect(dialog).toBeHidden();
+      await page.unroute("**/api/v1/orders");
+
+      const nadiaRow = page.locator("tbody tr", { hasText: "Nadia Mansouri" }).first();
+      await expect(nadiaRow).toBeVisible();
+      await expect(nadiaRow).toContainText("Administrateur");
+      await expect(nadiaRow).toContainText("500,00 DA");
+
+      await nadiaRow.getByRole("button", { name: "Détail" }).click();
+      const detailDialog = page.getByRole("dialog", { name: /Commande #/ });
+      await expect(detailDialog).toBeVisible();
+      await expect(detailDialog).toContainText("Responsable");
+      await expect(detailDialog).toContainText("Administrateur");
+      await expect(detailDialog).toContainText("Sous-total");
+      await expect(detailDialog).toContainText("600,00 DA");
+      await expect(detailDialog).toContainText("−100,00 DA");
+      await expect(detailDialog).toContainText("500,00 DA");
+      await detailDialog.getByRole("button", { name: "Fermer" }).click();
+      await expect(detailDialog).toBeHidden();
+
+      // Verify small-screen layout at 320px keeps modal, catalogue, and cart reachable with no horizontal overflow.
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.getByRole("button", { name: "+ Nouvelle commande" }).click();
+      await expect(dialog).toBeVisible();
+      await dialog
+        .getByRole("button", { name: "Ajouter Thé Vert 100g au panier" })
+        .click();
+      const submitBtn = dialog.getByRole("button", { name: "Créer la commande" });
+      await submitBtn.scrollIntoViewIfNeeded();
+      await expect(submitBtn).toBeVisible();
+
+      const hasHorizontalOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      );
+      expect(hasHorizontalOverflow).toBe(false);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("order manager requires commercial while stock manager has no order creation button", async ({
+    browser,
+  }) => {
+    const omContext = await browser.newContext();
+    const omPage = await omContext.newPage();
+
+    try {
+      await loginInBrowser(omPage, "order-manager");
+      await omPage.goto("/admin/commandes");
+
+      await omPage.getByRole("button", { name: "+ Nouvelle commande" }).click();
+      const dialog = omPage.getByRole("dialog", { name: "Nouvelle commande" });
+      await expect(dialog).toBeVisible();
+
+      await dialog.getByRole("button", { name: "Ajouter Café Arabica 250g au panier" }).click();
+      await dialog.getByLabel("Nom du client").fill("Karim Ziani");
+      await dialog.getByLabel("Téléphone").fill("0661 12 34 56");
+      await dialog.getByLabel("Wilaya").selectOption("Blida");
+      await dialog.getByLabel("Commune").selectOption("Boufarik");
+
+      // Submitting without choosing a commercial fails validation while keeping entered fields.
+      await dialog.getByRole("button", { name: "Créer la commande" }).click();
+      await expect(dialog.getByRole("alert")).toContainText("commercial");
+      await expect(dialog.getByLabel("Nom du client")).toHaveValue("Karim Ziani");
+      await expect(dialog.getByLabel("Quantité de Café Arabica 250g", { exact: true })).toHaveValue("1");
+
+      // Selecting a commercial submits cleanly.
+      await dialog.getByLabel("Commercial responsable").selectOption(String(commercialAId));
+      await dialog.getByRole("button", { name: "Créer la commande" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(omPage.getByText("Karim Ziani").first()).toBeVisible();
+    } finally {
+      await omContext.close();
+    }
+
+    const smContext = await browser.newContext();
+    const smPage = await smContext.newPage();
+    try {
+      await loginInBrowser(smPage, "stock-manager");
+      await smPage.goto("/admin/commandes");
+      await expect(smPage.getByRole("button", { name: "+ Nouvelle commande" })).toHaveCount(0);
+    } finally {
+      await smContext.close();
     }
   });
 

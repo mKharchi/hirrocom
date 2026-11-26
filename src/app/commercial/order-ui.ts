@@ -1,4 +1,17 @@
 import type { OrderStatus, SafeOrder } from "@/lib/orders/types";
+import {
+  computeOrderReduction,
+  formatReductionLabel,
+  type ReductionPreview,
+  type ReductionType,
+} from "@/lib/orders/cart";
+
+export {
+  computeOrderReduction as computeReduction,
+  formatReductionLabel,
+  type ReductionPreview,
+  type ReductionType,
+};
 
 /**
  * Order shape safe to hand to client components (dates as ISO strings).
@@ -89,9 +102,6 @@ export function orderTotal(order: ClientOrder): number {
 /* Réductions commerciales                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Types de réduction proposés au commercial lors du passage de commande. */
-export type ReductionType = "NONE" | "PERCENTAGE" | "FIXED";
-
 export const REDUCTION_TYPE_OPTIONS: { value: ReductionType; label: string }[] = [
   { value: "NONE", label: "Aucune réduction" },
   { value: "PERCENTAGE", label: "Pourcentage (%)" },
@@ -128,35 +138,6 @@ export function normalizeReductionType(
     return "FIXED";
   }
   return null;
-}
-
-export type ReductionPreview = {
-  subtotal: number;
-  reductionAmount: number;
-  total: number;
-};
-
-/**
- * Calcule l'aperçu de la réduction côté UI. Le montant est borné pour ne jamais
- * dépasser le sous-total ni produire un total négatif.
- */
-export function computeReduction(
-  subtotal: number,
-  type: ReductionType,
-  rawValue: string | number | null | undefined
-): ReductionPreview {
-  const base = Number.isFinite(subtotal) && subtotal > 0 ? round2(subtotal) : 0;
-  const value = toFiniteNumber(rawValue);
-  let reductionAmount = 0;
-
-  if (type === "PERCENTAGE" && value !== null && value > 0) {
-    reductionAmount = (base * Math.min(value, 100)) / 100;
-  } else if (type === "FIXED" && value !== null && value > 0) {
-    reductionAmount = Math.min(value, base);
-  }
-
-  const bounded = round2(Math.max(0, Math.min(reductionAmount, base)));
-  return { subtotal: base, reductionAmount: bounded, total: round2(base - bounded) };
 }
 
 export type OrderFinancials = {
@@ -200,19 +181,4 @@ export function orderFinancials(order: ClientOrder): OrderFinancials {
     reductionValue,
     hasReduction,
   };
-}
-
-/** Libellé lisible d'une réduction, ex. « Réduction (10 %) » ou « (500,00 DA) ». */
-export function formatReductionLabel(
-  type: ReductionType | null,
-  value: number | null
-): string {
-  if (value === null || !Number.isFinite(value)) return "Réduction";
-  if (type === "PERCENTAGE") {
-    return `Réduction (${value.toLocaleString("fr-FR", {
-      maximumFractionDigits: 2,
-    })} %)`;
-  }
-  if (type === "FIXED") return `Réduction (${formatPrice(value)})`;
-  return "Réduction";
 }
