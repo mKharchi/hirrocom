@@ -994,6 +994,65 @@ export function AdminOrdersPanel({
                   </tfoot>
                 </table>
               </div>
+              <div className="table-cards-view" aria-label="Produits de la commande">
+                {detailOrder.items.length > 0 ? (
+                  detailOrder.items.map((item) => (
+                    <article key={item.id} className="table-card">
+                      <div className="table-card-header">
+                        <div className="table-card-title-group">
+                          <h3 className="table-card-title">{item.productName}</h3>
+                          <span className="muted" style={{ fontSize: ".8rem" }}>
+                            Produit #{item.productId}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="table-card-grid">
+                        <div className="table-card-field">
+                          <span className="table-card-label">Quantité</span>
+                          <span className="table-card-value">{item.quantity}</span>
+                        </div>
+                        <div className="table-card-field">
+                          <span className="table-card-label">Prix unitaire</span>
+                          <span className="table-card-value">{formatMoney(item.unitPrice)}</span>
+                        </div>
+                        <div className="table-card-field">
+                          <span className="table-card-label">Total ligne</span>
+                          <span className="table-card-value table-card-price">
+                            {formatMoney(String(Number(item.unitPrice) * item.quantity))}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <p className="muted">Aucun produit dans cette commande.</p>
+                )}
+                <div className="table-card-grid" style={{ marginTop: ".25rem" }}>
+                  {Number(detailOrder.reductionAmount) > 0 ? (
+                    <>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Sous-total</span>
+                        <span className="table-card-value">{formatMoney(detailOrder.subtotalAmount)}</span>
+                      </div>
+                      <div className="table-card-field">
+                        <span className="table-card-label">Réduction</span>
+                        <span className="table-card-value">
+                          −{formatMoney(detailOrder.reductionAmount)}
+                          {detailOrder.reductionType === "PERCENTAGE" && detailOrder.reductionValue
+                            ? ` (${Number(detailOrder.reductionValue)}%)`
+                            : ""}
+                        </span>
+                      </div>
+                    </>
+                  ) : null}
+                  <div className="table-card-field">
+                    <span className="table-card-label">Total commande</span>
+                    <span className="table-card-value table-card-price">
+                      {formatMoney(detailOrder.totalAmount)}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {actionError ? (

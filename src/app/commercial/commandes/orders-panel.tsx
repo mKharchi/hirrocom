@@ -389,6 +389,40 @@ export function OrdersPanel({
                   </tbody>
                 </table>
               </div>
+              <div className="table-cards-view" aria-label="Produits de la commande">
+                {selected.items.length > 0 ? (
+                  selected.items.map((item) => (
+                    <article key={item.id} className="table-card">
+                      <div className="table-card-header">
+                        <div className="table-card-title-group">
+                          <h3 className="table-card-title">{item.productName}</h3>
+                          <span className="muted" style={{ fontSize: "0.75rem" }}>
+                            Produit #{item.productId}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="table-card-grid">
+                        <div className="table-card-field">
+                          <span className="table-card-label">Quantité</span>
+                          <span className="table-card-value">{item.quantity}</span>
+                        </div>
+                        <div className="table-card-field">
+                          <span className="table-card-label">Prix unitaire</span>
+                          <span className="table-card-value">{formatPrice(item.unitPrice)}</span>
+                        </div>
+                        <div className="table-card-field">
+                          <span className="table-card-label">Sous-total</span>
+                          <span className="table-card-value table-card-price">
+                            {formatPrice(lineTotal(item.unitPrice, item.quantity))}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <p className="muted">Aucun produit dans cette commande.</p>
+                )}
+              </div>
             </div>
 
             <div style={{ display: "grid", gap: "0.35rem", marginTop: "1.2rem" }}>
