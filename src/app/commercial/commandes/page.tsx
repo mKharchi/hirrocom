@@ -14,7 +14,7 @@ export default async function CommercialOrdersPage() {
   const own = await listOrders({ commercialId: user.id, limit: 100 });
 
   return (
-    <div className="app-shell">
+    <div className="app-shell commercial-app-shell">
       <CommercialNav user={user} />
       <main className="dashboard">
       <header className="page-header">

@@ -34,7 +34,14 @@ export function AdminNav({ user }: { user: SafeUser }) {
 
   return (
     <>
-      <button type="button" className="menu-toggle" aria-label="Ouvrir le menu" aria-expanded={isOpen} aria-controls="admin-navigation" onClick={() => setIsOpen(true)}>
+      <header className="admin-mobile-header" aria-label="En-tête administratif mobile">
+        <Link className="brand-lockup admin-mobile-brand" href={links[0]?.href ?? "/admin/commandes"} aria-label="hirrocom — accueil">
+          <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+          <span>hirrocom</span>
+        </Link>
+        <span className="admin-mobile-role">{ROLE_LABELS[user.role]}</span>
+      </header>
+      <button type="button" className="menu-toggle admin-menu-toggle" aria-label="Ouvrir le menu" aria-expanded={isOpen} aria-controls="admin-navigation" onClick={() => setIsOpen(true)}>
         <span /><span /><span />
       </button>
       <button type="button" className={`sidebar-backdrop ${isOpen ? "is-visible" : ""}`} aria-label="Fermer le menu" tabIndex={isOpen ? 0 : -1} onClick={() => setIsOpen(false)} />
