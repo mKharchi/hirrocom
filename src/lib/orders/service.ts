@@ -366,8 +366,7 @@ export async function markOrderReady(
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
 
-  if (existing.preparedById !== actorId) return { ok: false, reason: "forbidden" };
-
+  
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.eq("PREPARING"))
     .updateAndCount({ status: "READY" });
