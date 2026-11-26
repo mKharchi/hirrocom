@@ -209,16 +209,16 @@ h2 {
 }
 
 .brand-mark {
-  display: inline-grid;
+  display: flex;
   width: 2.25rem;
   height: 2.25rem;
+  justify-content:  center;
   place-items: center;
   border-radius: .55rem;
   color: #fff;
   background: var(--brand);
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 900;
-  letter-spacing: -.13em;
 }
 
 .brand-mark span {
@@ -1245,7 +1245,7 @@ tbody tr:hover {
     z-index: 15;
     inset: 0 0 auto;
   }
-.commercial-app-shell .commercial-menu-toggle,
+
 .admin-menu-toggle {
   position: fixed;
   z-index: 20;

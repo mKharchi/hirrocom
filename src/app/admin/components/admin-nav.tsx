@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import type { SafeUser } from "@/lib/auth/types";
+import { Logo } from "@/app/components/logo";
 
 type NavLink = { href: string; label: string; icon: string };
 
@@ -36,7 +37,7 @@ export function AdminNav({ user }: { user: SafeUser }) {
     <>
       <header className="admin-mobile-header" aria-label="En-tête administratif mobile">
         <Link className="brand-lockup admin-mobile-brand" href={links[0]?.href ?? "/admin/commandes"} aria-label="hirrocom — accueil">
-          <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+          <Logo />
           <span>hirrocom</span>
         </Link>
         <span className="admin-mobile-role">{ROLE_LABELS[user.role]}</span>
@@ -48,7 +49,7 @@ export function AdminNav({ user }: { user: SafeUser }) {
       <aside className={`app-sidebar ${isOpen ? "is-open" : ""}`} id="admin-navigation">
         <div className="sidebar-top">
           <Link className="brand-lockup" href={links[0]?.href ?? "/admin/commandes"} onClick={() => setIsOpen(false)}>
-            <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+            <Logo />
             <span>hirrocom</span>
           </Link>
           <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>

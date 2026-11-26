@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import type { SafeUser } from "@/lib/auth/types";
+import { Logo } from "@/app/components/logo";
 
 const links = [
   { href: "/commercial", label: "Catalogue", icon: "P" },
@@ -25,14 +26,14 @@ export function CommercialNav({ user }: { user: SafeUser }) {
       <header className="commercial-topbar">
         <div className="commercial-mobile-header" aria-label="En-tête commercial mobile">
           <Link className="brand-lockup commercial-mobile-brand" href="/commercial" aria-label="hirrocom — accueil">
-            <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+            <Logo/>
             <span>hirrocom</span>
           </Link>
           <span className="commercial-mobile-role">{ROLE_LABELS[user.role]}</span>
         </div>
         <div className="commercial-topbar-inner">
           <Link className="brand-lockup commercial-brand" href="/commercial" aria-label="hirrocom — accueil">
-            <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+            <Logo />
             <span>hirrocom</span>
           </Link>
           <nav className="commercial-topbar-links" aria-label="Navigation commercial">
@@ -53,8 +54,9 @@ export function CommercialNav({ user }: { user: SafeUser }) {
           </nav>
           <div className="commercial-topbar-account">
             <div className="commercial-user-label">
-              <strong>{user.name}</strong>
-              <span>{ROLE_LABELS[user.role]}</span>
+              <strong style={{
+                fontSize:"1.2em"
+              }}>{user.name}</strong>
             </div>
             <LogoutButton className="commercial-topbar-logout" />
           </div>
@@ -84,7 +86,7 @@ export function CommercialNav({ user }: { user: SafeUser }) {
       >
         <div className="sidebar-top">
           <Link className="brand-lockup" href="/commercial" onClick={() => setIsOpen(false)}>
-            <span className="brand-mark" aria-hidden="true">h<span>.</span></span>
+            <Logo />
             <span>hirrocom</span>
           </Link>
           <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
