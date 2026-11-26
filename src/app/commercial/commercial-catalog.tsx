@@ -115,7 +115,7 @@ export function CommercialCatalog({
   const [checkoutOpen, setCheckoutOpen] = useState<boolean>(false);
   const [customer, setCustomer] = useState<CustomerForm>(EMPTY_CUSTOMER);
   const [reductionType, setReductionType] = useState<ReductionType>("FIXED");
-  const [reductionInput, setReductionInput] = useState<string>("");
+  const [reductionInput, setReductionInput] = useState<string>("0");
   const [error, setError] = useState<string>("");
   const [pending, setPending] = useState<boolean>(false);
   const [confirmed, setConfirmed] = useState<ConfirmedOrder | null>(null);
@@ -251,7 +251,7 @@ export function CommercialCatalog({
     setError("");
     setConfirmed(null);
     setReductionType("FIXED");
-    setReductionInput("");
+    setReductionInput("0");
     setCheckoutOpen(true);
   }
 
