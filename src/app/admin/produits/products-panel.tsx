@@ -23,7 +23,12 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
 
   const [error, setError] = useState<string>("");
+  const [statusMessage, setStatusMessage] = useState<string>("");
   const [pending, setPending] = useState<boolean>(false);
+
+  const [deletingProduct, setDeletingProduct] = useState<SafeProduct | null>(null);
+  const [deletePending, setDeletePending] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string>("");
 
 
 
@@ -54,6 +59,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setStatusMessage("");
     setPending(true);
 
     try {
@@ -119,6 +125,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   }
 
   async function toggleAvailability(product: SafeProduct) {
+    setStatusMessage("");
     try {
       const response = await fetch(`/api/v1/products/${product.id}`, {
         method: "PATCH",
@@ -135,6 +142,46 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
       router.refresh();
     } catch {
       // Ignored in quick toggle
+    }
+  }
+
+  function openDeleteModal(product: SafeProduct) {
+    setDeleteError("");
+    setStatusMessage("");
+    setDeletingProduct(product);
+  }
+
+  async function confirmDeleteProduct() {
+    if (!deletingProduct) return;
+    setDeleteError("");
+    setDeletePending(true);
+
+    try {
+      const response = await fetch(`/api/v1/products/${deletingProduct.id}`, {
+        method: "DELETE",
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        setDeleteError(payload?.error?.message ?? "Impossible de supprimer le produit.");
+        return;
+      }
+
+      const mode = payload?.data?.mode as "deleted" | "archived" | undefined;
+      setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
+      if (editingProduct?.id === deletingProduct.id) {
+        cancelEditing();
+      }
+      setStatusMessage(
+        mode === "archived"
+          ? "Produit archivé (présent dans des commandes existantes)."
+          : "Produit supprimé définitivement."
+      );
+      setDeletingProduct(null);
+      router.refresh();
+    } catch {
+      setDeleteError("Une erreur inattendue est survenue.");
+    } finally {
+      setDeletePending(false);
     }
   }
 
@@ -340,6 +387,12 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           </div>
         </div>
 
+        {statusMessage ? (
+          <div className="notice" role="status" style={{ marginTop: "1rem", marginBottom: 0, padding: ".85rem 1rem" }}>
+            <p>{statusMessage}</p>
+          </div>
+        ) : null}
+
         <div className="responsive-table-container" style={{ marginTop: "1rem" }}>
           {/* Table view (for screens wide enough to display all columns) */}
           <div className="table-desktop-view table-wrap">
@@ -383,7 +436,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                         </span>
                       </td>
                       <td>
-                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
                           <button
                             type="button"
                             className="button-secondary"
@@ -399,6 +452,14 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                             onClick={() => toggleAvailability(p)}
                           >
                             {p.isAvailable ? "Désactiver" : "Activer"}
+                          </button>
+                          <button
+                            type="button"
+                            className="button-danger"
+                            style={{ padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                            onClick={() => openDeleteModal(p)}
+                          >
+                            Supprimer
                           </button>
                         </div>
                       </td>
@@ -472,6 +533,13 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                     >
                       {p.isAvailable ? "Désactiver" : "Activer"}
                     </button>
+                    <button
+                      type="button"
+                      className="button-danger table-card-btn"
+                      onClick={() => openDeleteModal(p)}
+                    >
+                      Supprimer
+                    </button>
                   </div>
                 </article>
               ))
@@ -479,6 +547,56 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           </div>
         </div>
       </section>
+
+      {deletingProduct ? (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!deletePending) setDeletingProduct(null);
+          }}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-product-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="delete-product-modal-title" style={{ marginBottom: ".65rem" }}>
+              Supprimer #{deletingProduct.id} — {deletingProduct.name} ?
+            </h2>
+            <p className="muted" style={{ lineHeight: 1.55 }}>
+              Les produits qui n&apos;apparaissent dans aucune commande seront supprimés
+              définitivement. Les produits présents dans des commandes existantes seront archivés
+              et retirés du catalogue actif tout en préservant l&apos;historique des commandes.
+            </p>
+            {deleteError ? (
+              <p className="form-error" role="alert" style={{ marginTop: ".75rem" }}>
+                {deleteError}
+              </p>
+            ) : null}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: ".6rem", marginTop: "1.25rem", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={deletePending}
+                onClick={() => setDeletingProduct(null)}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="button-danger"
+                disabled={deletePending}
+                onClick={() => void confirmDeleteProduct()}
+              >
+                {deletePending ? "Suppression…" : "Confirmer la suppression"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

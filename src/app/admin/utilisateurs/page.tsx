@@ -15,7 +15,11 @@ export default async function UsersPage() {
       <AdminNav user={user} />
       <main className="dashboard">
       <header className="page-header"><h1>Utilisateurs</h1></header>
-      <UsersPanel initialUsers={users.data} />
+      <UsersPanel
+        initialUsers={users.data}
+        initialNextCursor={users.nextCursor}
+        currentUserId={user.id}
+      />
       </main>
     </div>
   );

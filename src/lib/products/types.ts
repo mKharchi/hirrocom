@@ -4,7 +4,12 @@ export type SafeProduct = {
   price: string;
   isAvailable: boolean;
   pictureUrl: string | null;
+  archivedAt: Date | null;
   createdById: number | null;
   createdAt: Date;
   updatedAt: Date;
 };
+
+export type DeleteProductResult =
+  | { ok: true; mode: "deleted" | "archived"; id: number }
+  | { ok: false; reason: "not_found" };

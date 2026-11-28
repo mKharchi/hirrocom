@@ -21,9 +21,31 @@ export const createUserSchema = z.object({
   role: z.enum(USER_ROLES).default("COMMERCIAL"),
 });
 
+const optionalPassword = z.preprocess(
+  (val) => (val === "" ? undefined : val),
+  password.optional()
+);
+
+export const updateUserSchema = z
+  .object({
+    name: z.string().trim().min(2, "Le nom est requis.").max(120, "Le nom est trop long.").optional(),
+    username: username.optional(),
+    role: z.enum(USER_ROLES).optional(),
+    password: optionalPassword,
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.username !== undefined ||
+      data.role !== undefined ||
+      data.password !== undefined,
+    { message: "Au moins un champ doit être modifié." }
+  );
+
 // Kept as an alias while existing call sites are migrated.
 export const createCommercialSchema = createUserSchema.omit({ role: true });
 
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type CreateCommercialInput = z.infer<typeof createCommercialSchema>;

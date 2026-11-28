@@ -1,11 +1,19 @@
 import { createHash, randomBytes } from "node:crypto";
-import { or } from "@prisma/orm-postgres/orm-client";
+import { and, or } from "@prisma/orm-postgres/orm-client";
 import { cookies } from "next/headers";
 import { db } from "@/prisma/db";
 import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "./session-cookie";
-import { AuthenticationError, AuthorizationError, type SafeUser, type UserRole } from "./types";
+import {
+  AuthenticationError,
+  AuthorizationError,
+  type DeleteUserResult,
+  type ManagedUser,
+  type SafeUser,
+  type UpdateUserResult,
+  type UserRole,
+} from "./types";
 import { hashPassword, verifyPassword } from "./password";
-import type { CreateUserInput } from "./validation";
+import { updateUserSchema, type CreateUserInput, type UpdateUserInput } from "./validation";
 import { canManageOrders, canManageProducts, canManageUsers, canReadAllOrders } from "./permissions";
 
 function tokenHash(token: string) {
@@ -14,6 +22,26 @@ function tokenHash(token: string) {
 
 function toSafeUser(user: { id: number; username: string; name: string; role: UserRole }): SafeUser {
   return { id: user.id, username: user.username, name: user.name, role: user.role };
+}
+
+function toManagedUser(user: {
+  id: number;
+  username: string;
+  name: string;
+  role: UserRole;
+  isActive: boolean;
+  archivedAt: Date | null;
+  createdAt: Date;
+}): ManagedUser {
+  return {
+    id: user.id,
+    username: user.username,
+    name: user.name,
+    role: user.role,
+    isActive: user.isActive,
+    archivedAt: user.archivedAt,
+    createdAt: user.createdAt,
+  };
 }
 
 export async function createSession(userId: number) {
@@ -38,9 +66,14 @@ export async function getUserFromSessionToken(token: string | undefined): Promis
     return null;
   }
 
-  await db.orm.public.Session.where({ id: session.id }).update({ lastUsedAt: new Date() });
   const user = await db.orm.public.User.first({ id: session.userId });
-  return user ? toSafeUser(user) : null;
+  if (!user || !user.isActive) {
+    await db.orm.public.Session.where({ id: session.id }).delete();
+    return null;
+  }
+
+  await db.orm.public.Session.where({ id: session.id }).update({ lastUsedAt: new Date() });
+  return toSafeUser(user);
 }
 
 export async function getCurrentUser() {
@@ -81,13 +114,25 @@ export async function requireAllOrdersReader() {
 // Compatibility alias for legacy call sites. New code must use a capability-specific guard.
 export const requireAdmin = requireSuperadmin;
 
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function countActiveSuperadmins(tx: DbTransaction): Promise<number> {
+  const { total } = await tx.orm.public.User
+    .where((u) => and(u.role.eq("SUPERADMIN"), u.isActive.eq(true)))
+    .aggregate((a) => ({ total: a.count() }));
+  return total;
+}
+
 export async function authenticate(username: string, password: string) {
   const user = await db.orm.public.User.first({ username });
-  if (!user || !(await verifyPassword(user.passwordHash, password))) return null;
+  if (!user || !user.isActive || !(await verifyPassword(user.passwordHash, password))) return null;
   return toSafeUser(user);
 }
 
-export async function createUser(input: CreateUserInput, createdById: number) {
+export async function createUser(
+  input: CreateUserInput,
+  createdById: number
+): Promise<ManagedUser | null> {
   const duplicate = await db.orm.public.User.first({ username: input.username });
   if (duplicate) return null;
 
@@ -99,7 +144,7 @@ export async function createUser(input: CreateUserInput, createdById: number) {
     role: input.role,
     createdById,
   });
-  return toSafeUser(user);
+  return toManagedUser(user);
 }
 
 export async function createCommercial(
@@ -109,13 +154,20 @@ export async function createCommercial(
   return createUser({ ...input, role: "COMMERCIAL" }, createdById);
 }
 
-export async function listUsers(limit: number, cursor?: number) {
-  const query = db.orm.public.User.orderBy((user) => user.id.asc());
+export async function listUsers(
+  limit: number,
+  cursor?: number,
+  options?: { includeArchived?: boolean }
+): Promise<{ data: ManagedUser[]; nextCursor: number | null }> {
+  let query = db.orm.public.User.orderBy((user) => user.id.asc());
+  if (!options?.includeArchived) {
+    query = query.where((user) => user.isActive.eq(true));
+  }
   const rows = cursor
     ? await query.cursor({ id: cursor }).limit(limit + 1).all()
     : await query.limit(limit + 1).all();
   const hasNextPage = rows.length > limit;
-  const users = rows.slice(0, limit).map(toSafeUser);
+  const users = rows.slice(0, limit).map(toManagedUser);
   return {
     data: users,
     nextCursor: hasNextPage ? users.at(-1)?.id ?? null : null,
@@ -127,11 +179,121 @@ export async function listUsers(limit: number, cursor?: number) {
  */
 export async function listOrderOwnerCandidates(): Promise<SafeUser[]> {
   const rows = await db.orm.public.User.where((user) =>
-    or(user.role.eq("COMMERCIAL"), user.role.eq("SUPERADMIN"))
+    and(
+      user.isActive.eq(true),
+      or(user.role.eq("COMMERCIAL"), user.role.eq("SUPERADMIN"))
+    )
   )
     .orderBy((user) => user.name.asc())
     .all();
   return rows.map(toSafeUser);
+}
+
+export async function updateUser(
+  targetId: number,
+  input: UpdateUserInput,
+  actorId: number
+): Promise<UpdateUserResult> {
+  const parsed = updateUserSchema.parse(input);
+  const passwordHash = parsed.password ? await hashPassword(parsed.password) : undefined;
+
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.User.first({ id: targetId });
+    if (!existing || !existing.isActive) {
+      return { ok: false, reason: "not_found" };
+    }
+
+    if (targetId === actorId && parsed.role !== undefined && parsed.role !== "SUPERADMIN") {
+      return { ok: false, reason: "self_action" };
+    }
+
+    if (
+      existing.role === "SUPERADMIN" &&
+      parsed.role !== undefined &&
+      parsed.role !== "SUPERADMIN"
+    ) {
+      const activeSuperadmins = await countActiveSuperadmins(tx);
+      if (activeSuperadmins <= 1) {
+        return { ok: false, reason: "last_superadmin" };
+      }
+    }
+
+    if (parsed.username !== undefined && parsed.username !== existing.username) {
+      const duplicate = await tx.orm.public.User.first({ username: parsed.username });
+      if (duplicate && duplicate.id !== targetId) {
+        return { ok: false, reason: "conflict" };
+      }
+    }
+
+    const updates: Partial<{
+      name: string;
+      username: string;
+      role: UserRole;
+      passwordHash: string;
+    }> = {};
+    if (parsed.name !== undefined) updates.name = parsed.name;
+    if (parsed.username !== undefined) updates.username = parsed.username;
+    if (parsed.role !== undefined) updates.role = parsed.role;
+    if (passwordHash !== undefined) updates.passwordHash = passwordHash;
+
+    await tx.orm.public.User.where({ id: targetId }).update(updates);
+
+    const roleChanged = parsed.role !== undefined && parsed.role !== existing.role;
+    if (roleChanged || passwordHash !== undefined) {
+      await tx.orm.public.Session.where({ userId: targetId }).deleteAll();
+    }
+
+    const updated = await tx.orm.public.User.first({ id: targetId });
+    return updated ? { ok: true, user: toManagedUser(updated) } : { ok: false, reason: "not_found" };
+  });
+}
+
+export async function deleteOrArchiveUser(
+  targetId: number,
+  actorId: number
+): Promise<DeleteUserResult> {
+  if (targetId === actorId) {
+    return { ok: false, reason: "self_action" };
+  }
+
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.User.first({ id: targetId });
+    if (!existing || !existing.isActive) {
+      return { ok: false, reason: "not_found" };
+    }
+
+    if (existing.role === "SUPERADMIN") {
+      const activeSuperadmins = await countActiveSuperadmins(tx);
+      if (activeSuperadmins <= 1) {
+        return { ok: false, reason: "last_superadmin" };
+      }
+    }
+
+    await tx.orm.public.Session.where({ userId: targetId }).deleteAll();
+
+    const commercialOrders = await tx.orm.public.Order.where({
+      commercialId: targetId,
+    }).aggregate((a) => ({ total: a.count() }));
+    const preparedOrders = await tx.orm.public.Order.where({
+      preparedById: targetId,
+    }).aggregate((a) => ({ total: a.count() }));
+    const statusActions = await tx.orm.public.OrderStatusHistory.where({
+      actorId: targetId,
+    }).aggregate((a) => ({ total: a.count() }));
+
+    if (commercialOrders.total + preparedOrders.total + statusActions.total > 0) {
+      await tx.orm.public.User.where({ id: targetId }).update({
+        isActive: false,
+        archivedAt: new Date(),
+      });
+      return { ok: true, mode: "archived", id: targetId };
+    }
+
+    await tx.orm.public.Product.where({ createdById: targetId }).updateAll({ createdById: null });
+    await tx.orm.public.User.where({ createdById: targetId }).updateAll({ createdById: null });
+    await tx.orm.public.User.where({ id: targetId }).delete();
+    return { ok: true, mode: "deleted", id: targetId };
+  });
 }
 
 export function parsePagination(searchParams: URLSearchParams) {

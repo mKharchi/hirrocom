@@ -1,5 +1,5 @@
 import { db } from "@/prisma/db";
-import type { SafeProduct } from "./types";
+import type { DeleteProductResult, SafeProduct } from "./types";
 import {
   createProductSchema,
   updateProductSchema,
@@ -13,6 +13,7 @@ function toSafeProduct(product: {
   price: string;
   isAvailable: boolean;
   pictureUrl: string | null;
+  archivedAt: Date | null;
   createdById: number | null;
   createdAt: Date;
   updatedAt: Date;
@@ -23,6 +24,7 @@ function toSafeProduct(product: {
     price: product.price,
     isAvailable: product.isAvailable,
     pictureUrl: product.pictureUrl,
+    archivedAt: product.archivedAt,
     createdById: product.createdById,
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
@@ -55,7 +57,7 @@ export async function updateProduct(
 ): Promise<SafeProduct | null> {
   const parsed = updateProductSchema.parse(input);
   const existing = await db.orm.public.Product.first({ id });
-  if (!existing) return null;
+  if (!existing || existing.archivedAt !== null) return null;
 
   const updates: Partial<{
     name: string;
@@ -78,7 +80,7 @@ export async function toggleProductAvailability(
   id: number
 ): Promise<SafeProduct | null> {
   const existing = await db.orm.public.Product.first({ id });
-  if (!existing) return null;
+  if (!existing || existing.archivedAt !== null) return null;
 
   const newStatus = !existing.isAvailable;
   await db.orm.public.Product.where({ id }).update({ isAvailable: newStatus });
@@ -86,9 +88,34 @@ export async function toggleProductAvailability(
   return updated ? toSafeProduct(updated) : null;
 }
 
+export async function deleteOrArchiveProduct(id: number): Promise<DeleteProductResult> {
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Product.first({ id });
+    if (!existing || existing.archivedAt !== null) {
+      return { ok: false, reason: "not_found" };
+    }
+
+    const { total } = await tx.orm.public.OrderItem.where({ productId: id }).aggregate((a) => ({
+      total: a.count(),
+    }));
+
+    if (total > 0) {
+      await tx.orm.public.Product.where({ id }).update({
+        archivedAt: new Date(),
+        isAvailable: false,
+      });
+      return { ok: true, mode: "archived", id };
+    }
+
+    await tx.orm.public.Product.where({ id }).delete();
+    return { ok: true, mode: "deleted", id };
+  });
+}
+
 export async function getProductById(id: number): Promise<SafeProduct | null> {
   const product = await db.orm.public.Product.first({ id });
-  return product ? toSafeProduct(product) : null;
+  if (!product || product.archivedAt !== null) return null;
+  return toSafeProduct(product);
 }
 
 export type ListProductsOptions = {
@@ -102,7 +129,9 @@ export async function listProducts(options: ListProductsOptions = {}) {
   const limit =
     options.limit && options.limit > 0 ? Math.min(options.limit, 100) : 25;
 
-  let query = db.orm.public.Product.orderBy((p) => p.id.asc());
+  let query = db.orm.public.Product
+    .where((p) => p.archivedAt.isNull())
+    .orderBy((p) => p.id.asc());
 
   if (options.availableOnly !== undefined) {
     query = query.where((p) => p.isAvailable.eq(options.availableOnly!));
@@ -119,6 +148,7 @@ export async function listProducts(options: ListProductsOptions = {}) {
         const byId = await db.orm.public.Product.first({ id: Number(term) });
         if (
           byId &&
+          byId.archivedAt === null &&
           (options.availableOnly === undefined ||
             byId.isAvailable === options.availableOnly)
         ) {

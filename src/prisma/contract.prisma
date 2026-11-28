@@ -28,6 +28,8 @@ model User {
   passwordHash    String
   name            String
   role            UserRole             @default(COMMERCIAL)
+  isActive        Boolean              @default(true)
+  archivedAt      DateTime?
   createdById     Int?
   createdBy       User?                @relation("UserCreator", fields: [createdById], references: [id])
   usersCreated    User[]               @relation("UserCreator")
@@ -38,6 +40,8 @@ model User {
   sessions        Session[]            @relation("UserSessions")
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
+
+  @@index([role, isActive])
 }
 
 model Session {
@@ -66,11 +70,14 @@ model Product {
   pictureUrl  String?
   price       NumericString(10, 2)
   isAvailable Boolean     @default(true)
+  archivedAt  DateTime?
   createdById Int?
   createdBy   User?       @relation("ProductCreator", fields: [createdById], references: [id])
   orderItems  OrderItem[]
   createdAt   DateTime    @default(now()) @onCreate(now())
   updatedAt   temporal.UpdatedAt
+
+  @@index([isAvailable, archivedAt])
 }
 
 model Order {

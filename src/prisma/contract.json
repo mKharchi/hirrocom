@@ -702,6 +702,16 @@
           },
           "Product": {
             "fields": {
+              "archivedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -804,6 +814,9 @@
             },
             "storage": {
               "fields": {
+                "archivedAt": {
+                  "column": "archivedAt"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -945,6 +958,16 @@
           },
           "User": {
             "fields": {
+              "archivedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -966,6 +989,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -1124,6 +1154,9 @@
             },
             "storage": {
               "fields": {
+                "archivedAt": {
+                  "column": "archivedAt"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -1132,6 +1165,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "isActive": {
+                  "column": "isActive"
                 },
                 "name": {
                   "column": "name"
@@ -1720,6 +1756,14 @@
             },
             "Product": {
               "columns": {
+                "archivedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -1807,6 +1851,15 @@
                   ],
                   "name": "Product_createdById_idx_8bf640ed",
                   "prefix": "Product_createdById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "isAvailable",
+                    "archivedAt"
+                  ],
+                  "name": "Product_isAvailable_archivedAt_idx_e59147c5",
+                  "prefix": "Product_isAvailable_archivedAt_idx",
                   "unique": false
                 }
               ],
@@ -1933,6 +1986,14 @@
                 }
               ],
               "columns": {
+                "archivedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -1956,6 +2017,15 @@
                   "default": {
                     "expression": "autoincrement()",
                     "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "isActive": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
                   },
                   "nullable": false
                 },
@@ -2027,6 +2097,15 @@
                   "name": "User_createdById_idx_8bf640ed",
                   "prefix": "User_createdById_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "role",
+                    "isActive"
+                  ],
+                  "name": "User_role_isActive_idx_d369089a",
+                  "prefix": "User_role_isActive_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -2078,7 +2157,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "07cce1044f1ee55b5230c6281882308fdf4e96e8e5bab1b4ce2836ef9f263c79"
+    "storageHash": "89dd85c6bd60b06a9393959a6a67fd26cc88be5daf317b575854d0dc352f57a0"
   },
   "execution": {
     "executionHash": "f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44",

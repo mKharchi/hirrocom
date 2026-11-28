@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'07cce1044f1ee55b5230c6281882308fdf4e96e8e5bab1b4ce2836ef9f263c79'>;
+  StorageHashBase<'89dd85c6bd60b06a9393959a6a67fd26cc88be5daf317b575854d0dc352f57a0'>;
 export type ExecutionHash =
   ExecutionHashBase<'f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44'>;
 export type ProfileHash =
@@ -438,6 +438,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'actor' | 'order';
   };
   export type public_Product = {
+    archivedAt: FieldOutputTypes['public']['Product']['archivedAt'];
     createdAt: FieldOutputTypes['public']['Product']['createdAt'];
     createdById: FieldOutputTypes['public']['Product']['createdById'];
     id: FieldOutputTypes['public']['Product']['id'];
@@ -462,9 +463,11 @@ export namespace Models {
     readonly [RelationKeys]?: 'user';
   };
   export type public_User = {
+    archivedAt: FieldOutputTypes['public']['User']['archivedAt'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     createdById: FieldOutputTypes['public']['User']['createdById'];
     id: FieldOutputTypes['public']['User']['id'];
+    isActive: FieldOutputTypes['public']['User']['isActive'];
     name: FieldOutputTypes['public']['User']['name'];
     passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     role: FieldOutputTypes['public']['User']['role'];
@@ -932,6 +935,13 @@ type ContractBase = Omit<
             };
             readonly Product: {
               columns: {
+                readonly archivedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -996,6 +1006,12 @@ type ContractBase = Omit<
                   readonly name: 'Product_createdById_idx_8bf640ed';
                   readonly prefix: 'Product_createdById_idx';
                   readonly columns: readonly ['createdById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Product_isAvailable_archivedAt_idx_e59147c5';
+                  readonly prefix: 'Product_isAvailable_archivedAt_idx';
+                  readonly columns: readonly ['isAvailable', 'archivedAt'];
                   readonly unique: false;
                 },
               ];
@@ -1096,6 +1112,13 @@ type ContractBase = Omit<
             };
             readonly User: {
               columns: {
+                readonly archivedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -1117,6 +1140,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'function';
                     readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
                   };
                   readonly many: false;
                 };
@@ -1163,6 +1196,12 @@ type ContractBase = Omit<
                   readonly name: 'User_createdById_idx_8bf640ed';
                   readonly prefix: 'User_createdById_idx';
                   readonly columns: readonly ['createdById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'User_role_isActive_idx_d369089a';
+                  readonly prefix: 'User_role_isActive_idx';
+                  readonly columns: readonly ['role', 'isActive'];
                   readonly unique: false;
                 },
               ];
@@ -1602,6 +1641,14 @@ type ContractBase = Omit<
           };
           readonly Product: {
             readonly fields: {
+              readonly archivedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1673,6 +1720,7 @@ type ContractBase = Omit<
               readonly table: 'Product';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly archivedAt: { readonly column: 'archivedAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
                 readonly id: { readonly column: 'id' };
@@ -1758,6 +1806,14 @@ type ContractBase = Omit<
           };
           readonly User: {
             readonly fields: {
+              readonly archivedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1773,6 +1829,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly name: {
                 readonly nullable: false;
@@ -1877,9 +1937,11 @@ type ContractBase = Omit<
               readonly table: 'User';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly archivedAt: { readonly column: 'archivedAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
                 readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
                 readonly name: { readonly column: 'name' };
                 readonly passwordHash: { readonly column: 'passwordHash' };
                 readonly role: { readonly column: 'role' };

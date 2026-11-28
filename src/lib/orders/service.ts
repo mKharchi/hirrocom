@@ -104,7 +104,7 @@ export async function resolveOrderCommercialId(
       return { ok: true, commercialId: actor.id };
     }
     const target = await db.orm.public.User.first({ id: requestedCommercialId });
-    if (!target || target.role !== "COMMERCIAL") {
+    if (!target || !target.isActive || target.role !== "COMMERCIAL") {
       return { ok: false, message: "Le commercial responsable est invalide." };
     }
     return { ok: true, commercialId: target.id };
@@ -118,7 +118,7 @@ export async function resolveOrderCommercialId(
       };
     }
     const target = await db.orm.public.User.first({ id: requestedCommercialId });
-    if (!target || target.role !== "COMMERCIAL") {
+    if (!target || !target.isActive || target.role !== "COMMERCIAL") {
       return { ok: false, message: "Le commercial responsable est invalide." };
     }
     return { ok: true, commercialId: target.id };
@@ -142,7 +142,7 @@ export async function createOrder(
     const productsById = new Map(products.map((p) => [p.id, p]));
     const unavailable = parsed.items.filter((item) => {
       const product = productsById.get(item.productId);
-      return !product || !product.isAvailable;
+      return !product || product.archivedAt !== null || !product.isAvailable;
     });
 
     if (unavailable.length > 0) {

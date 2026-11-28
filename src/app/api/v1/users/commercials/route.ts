@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { and } from "@prisma/orm-postgres/orm-client";
 import { requireCurrentUser } from "@/lib/auth/service";
 import { canLookupCommercials } from "@/lib/auth/permissions";
 import { AuthorizationError } from "@/lib/auth/types";
@@ -19,7 +20,9 @@ export async function GET() {
       throw new AuthorizationError("Accès réservé aux créateurs de commandes.");
     }
 
-    const commercials = await db.orm.public.User.where({ role: "COMMERCIAL" })
+    const commercials = await db.orm.public.User.where((u) =>
+      and(u.role.eq("COMMERCIAL"), u.isActive.eq(true))
+    )
       .orderBy((u) => u.name.asc())
       .select("id", "name", "username")
       .all();

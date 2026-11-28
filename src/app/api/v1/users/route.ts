@@ -8,8 +8,10 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
     await requireSuperadmin();
-    const { limit, cursor } = parsePagination(new URL(request.url).searchParams);
-    return NextResponse.json(await listUsers(limit, cursor));
+    const { searchParams } = new URL(request.url);
+    const { limit, cursor } = parsePagination(searchParams);
+    const includeArchived = searchParams.get("includeArchived") === "true";
+    return NextResponse.json(await listUsers(limit, cursor, { includeArchived }));
   } catch (error) {
     return handleApiError(error);
   }

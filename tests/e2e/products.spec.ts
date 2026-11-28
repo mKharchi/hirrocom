@@ -1,6 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type Page } from "@playwright/test";
 import { db } from "@/prisma/db";
 import { hashPassword } from "@/lib/auth/password";
+
+function visibleProductItem(page: Page, pattern: string | RegExp) {
+  return page
+    .locator(".table-desktop-view tbody tr:visible, .table-cards-view .table-card:visible")
+    .filter({ hasText: pattern });
+}
 
 const admin = { username: "admin", password: "un-mot-de-passe-solide" };
 const commercial = { username: "commercial", password: "un-mot-de-passe-solide" };
@@ -8,6 +14,7 @@ const commercial = { username: "commercial", password: "un-mot-de-passe-solide" 
 test.beforeAll(async () => {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderStatusHistory.where((history) => history.id.gt(0)).deleteAll();
   await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
   await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
   await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
@@ -33,6 +40,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
+  await db.orm.public.OrderStatusHistory.where((history) => history.id.gt(0)).deleteAll();
   await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
   await db.orm.public.Order.where((order) => order.id.gt(0)).deleteAll();
   await db.orm.public.Product.where((product) => product.id.gt(0)).deleteAll();
@@ -54,7 +62,6 @@ test("admin product creation, availability toggle, and list display", async ({ p
   await page.getByLabel("Identifiant du produit (ID)").fill("501");
   await page.getByLabel("Nom du produit").fill("Café Moka 500g");
   await page.getByLabel("Prix unitaire (DA)").fill("750.00");
-  await page.getByLabel("Ou lien direct de l'image (URL)").fill("https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd");
   await page.getByRole("button", { name: "Créer le produit" }).click();
 
   // Verify product appears in table
@@ -64,9 +71,10 @@ test("admin product creation, availability toggle, and list display", async ({ p
   await expect(page.getByRole("cell", { name: "Disponible" })).toBeVisible();
 
   // Toggle availability
-  await page.getByRole("button", { name: "Désactiver" }).click();
-  await expect(page.getByRole("cell", { name: "Indisponible" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Activer" })).toBeVisible();
+  const row501 = page.getByRole("row", { name: /#501/ });
+  await row501.getByRole("button", { name: "Désactiver" }).click();
+  await expect(row501.getByText("Indisponible")).toBeVisible();
+  await expect(row501.getByRole("button", { name: "Activer" })).toBeVisible();
 });
 
 test("commercial can consult catalog and is denied access to admin products", async ({ page }) => {
@@ -107,5 +115,153 @@ test("REST product API permissions", async ({ request }) => {
     data: { id: 999, name: "Unauthorized", price: "100.00" },
   });
   expect(createRes.status()).toBe(403);
+});
+
+test.describe("product update, hybrid delete, archive, and RBAC", () => {
+  test.beforeAll(async () => {
+    const hash = await hashPassword(admin.password);
+    const adminRow = await db.orm.public.User.first({ username: admin.username });
+    const commRow = await db.orm.public.User.first({ username: commercial.username });
+
+    await db.orm.public.User.create({
+      name: "Chef Produit",
+      username: "pm.prod",
+      passwordHash: hash,
+      role: "PRODUCT_MANAGER",
+      createdById: adminRow?.id,
+    });
+    await db.orm.public.User.create({
+      name: "Gestionnaire Commandes",
+      username: "om.prod",
+      passwordHash: hash,
+      role: "ORDER_MANAGER",
+      createdById: adminRow?.id,
+    });
+    await db.orm.public.User.create({
+      name: "Gestionnaire Stock",
+      username: "sm.prod",
+      passwordHash: hash,
+      role: "STOCK_MANAGER",
+      createdById: adminRow?.id,
+    });
+
+    await db.orm.public.Product.create({
+      id: 701,
+      name: "Produit Modifiable",
+      price: "400.00",
+      isAvailable: true,
+      createdById: adminRow?.id,
+    });
+    await db.orm.public.Product.create({
+      id: 702,
+      name: "Produit Historique",
+      price: "890.00",
+      isAvailable: true,
+      createdById: adminRow?.id,
+    });
+
+    if (commRow) {
+      const order = await db.orm.public.Order.create({
+        commercialId: commRow.id,
+        customerName: "Client Snapshot",
+        customerPhone: "0550778899",
+        wilaya: "Blida",
+        commune: "Blida",
+        subtotalAmount: "890.00",
+        reductionAmount: "0.00",
+        totalAmount: "890.00",
+      });
+      await db.orm.public.OrderItem.create({
+        orderId: order.id,
+        productId: 702,
+        productName: "Produit Historique",
+        quantity: 2,
+        unitPrice: "890.00",
+      });
+    }
+  });
+
+  test("PRODUCT_MANAGER updates and hard-deletes an unordered product via confirmation modal", async ({
+    page,
+  }) => {
+    await page.goto("/connexion");
+    await page.getByLabel("Nom d'utilisateur").fill("pm.prod");
+    await page.getByLabel("Mot de passe").fill(admin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page).toHaveURL(/\/admin\/produits$/);
+
+    // Edit product 701
+    const item701 = visibleProductItem(page, /#701/);
+    await item701.getByRole("button", { name: "Modifier" }).click();
+    await expect(page.getByRole("heading", { name: "Modifier le produit #701" })).toBeVisible();
+    await page.getByLabel("Nom du produit").fill("Produit Mis à Jour");
+    await page.getByLabel("Prix unitaire (DA)").fill("525.00");
+    await page.getByRole("button", { name: "Mettre à jour" }).click();
+
+    await expect(visibleProductItem(page, /#701/)).toContainText("Produit Mis à Jour");
+    await expect(visibleProductItem(page, /#701/)).toContainText("525,00 DA");
+
+    // Delete unordered product 701
+    await visibleProductItem(page, /#701/).getByRole("button", { name: "Supprimer" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Confirmer la suppression" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Produit supprimé définitivement.");
+    await expect(visibleProductItem(page, /#701/)).toHaveCount(0);
+  });
+
+  test("deleting an ordered product archives it from catalogs while preserving historical order snapshot", async ({
+    page,
+    browser,
+  }) => {
+    await page.goto("/connexion");
+    await page.getByLabel("Nom d'utilisateur").fill("pm.prod");
+    await page.getByLabel("Mot de passe").fill(admin.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page).toHaveURL(/\/admin\/produits$/);
+
+    await visibleProductItem(page, /#702/).getByRole("button", { name: "Supprimer" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Confirmer la suppression" }).click();
+
+    await expect(page.getByRole("status")).toContainText(
+      "Produit archivé (présent dans des commandes existantes)."
+    );
+    await expect(visibleProductItem(page, /#702/)).toHaveCount(0);
+
+    // Commercial sees neither #702 in /commercial catalog, yet sees it inside historical order
+    const commCtx = await browser.newContext();
+    const commPage = await commCtx.newPage();
+    await commPage.goto("/connexion");
+    await commPage.getByLabel("Nom d'utilisateur").fill(commercial.username);
+    await commPage.getByLabel("Mot de passe").fill(commercial.password);
+    await commPage.getByRole("button", { name: "Se connecter" }).click();
+    await expect(commPage).toHaveURL(/\/commercial$/);
+    await expect(commPage.getByText("Produit Historique")).toHaveCount(0);
+
+    await commPage.getByRole("link", { name: "Mes commandes" }).click();
+    await expect(commPage).toHaveURL(/\/commercial\/commandes$/);
+    const orderRow = visibleProductItem(commPage, /Client Snapshot/);
+    await expect(orderRow).toBeVisible();
+    await orderRow.getByRole("button", { name: "Détail" }).click();
+    await expect(commPage.getByRole("dialog")).toContainText("Produit Historique");
+    await commCtx.close();
+  });
+
+  test("REST RBAC checks on DELETE /api/v1/products/:id", async () => {
+    for (const username of [commercial.username, "om.prod", "sm.prod"]) {
+      const ctx = await playwrightRequest.newContext({ baseURL: "http://127.0.0.1:3000" });
+      const login = await ctx.post("/api/v1/auth/login", {
+        data: { username, password: admin.password },
+      });
+      expect(login.status()).toBe(200);
+
+      const res = await ctx.delete("/api/v1/products/501");
+      expect(res.status(), `DELETE product by ${username}`).toBe(403);
+      await ctx.dispose();
+    }
+  });
 });
 
