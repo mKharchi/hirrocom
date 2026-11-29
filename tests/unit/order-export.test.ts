@@ -20,6 +20,7 @@ function makeOrder(overrides: Partial<SafeOrder> = {}): SafeOrder {
     reductionAmount: "0.00",
     totalAmount: "1750.00",
     status: "READY",
+    bonNumber: "BON-2026-001",
     items: [
       {
         id: 1,
@@ -60,17 +61,18 @@ describe("buildOrdersWorkbook", () => {
     expect(ordersSheet!.getRow(1).getCell(1).value).toBe("N° commande");
     const row = ordersSheet!.getRow(2);
     expect(row.getCell(1).value).toBe(42);
-    expect(row.getCell(3).value).toBe("Amine Bensalem");
-    expect(row.getCell(4).value).toBe("0550 12 34 56");
-    expect(row.getCell(7).value).toBe("Yasmine Kaci");
-    expect(row.getCell(8).value).toBe("Karim Belkacem");
-    expect(row.getCell(9).value).toBe(1750);
-    expect(row.getCell(10).value).toBe("Prête");
+    expect(row.getCell(2).value).toBe("BON-2026-001");
+    expect(row.getCell(4).value).toBe("Amine Bensalem");
+    expect(row.getCell(5).value).toBe("0550 12 34 56");
+    expect(row.getCell(8).value).toBe("Yasmine Kaci");
+    expect(row.getCell(9).value).toBe("Karim Belkacem");
+    expect(row.getCell(10).value).toBe(1750);
+    expect(row.getCell(11).value).toBe("Prête");
 
     expect(itemsSheet!.getRow(2).getCell(2).value).toBe("Café Arabica 250g");
-    expect(itemsSheet!.getRow(2).getCell(5).value).toBe(1200);
+    expect(itemsSheet!.getRow(2).getCell(6).value).toBe(1200);
     expect(itemsSheet!.getRow(3).getCell(2).value).toBe("Thé Vert 100g");
-    expect(itemsSheet!.getRow(3).getCell(5).value).toBe(550);
+    expect(itemsSheet!.getRow(3).getCell(6).value).toBe(550);
   });
 
   it("falls back to the username when a user has no display name", async () => {
@@ -87,9 +89,9 @@ describe("buildOrdersWorkbook", () => {
     await workbook.xlsx.load(buffer as never);
     const ordersSheet = workbook.getWorksheet("Commandes")!;
 
-    expect(ordersSheet.getRow(2).getCell(7).value).toBe("yasmine");
-    expect(ordersSheet.getRow(2).getCell(8).value).toBe("");
-    expect(ordersSheet.getRow(2).getCell(10).value).toBe("Annulée");
+    expect(ordersSheet.getRow(2).getCell(8).value).toBe("yasmine");
+    expect(ordersSheet.getRow(2).getCell(9).value).toBe("");
+    expect(ordersSheet.getRow(2).getCell(11).value).toBe("Annulée");
     expect(workbook.getWorksheet("Lignes")!.rowCount).toBe(1);
   });
 

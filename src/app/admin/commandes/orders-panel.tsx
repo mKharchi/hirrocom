@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { OrderCatalogue } from "@/app/components/order-catalogue";
 import { OrderCart } from "@/app/components/order-cart";
@@ -26,6 +26,7 @@ import { buildOrderListQueryFn } from "@/lib/query/orders";
 import { orderKeys, productKeys } from "@/lib/query/keys";
 import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
 import { ALGERIA_WILAYAS, getCommunesForWilaya } from "@/lib/geo/algeria";
+import { getAlgiersDayBoundary } from "@/lib/orders/date";
 
 type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
   createdAt: string;
@@ -48,6 +49,8 @@ type OrderFilters = {
 
 type ConfirmState =
   | { kind: "cancel"; order: OrderView }
+  | { kind: "confirm"; order: OrderView }
+  | { kind: "edit-bon"; order: OrderView }
   | { kind: "ship"; order: OrderView }
   | { kind: "prepare"; order: OrderView }
   | { kind: "ready"; order: OrderView }
@@ -191,7 +194,7 @@ function readCreateOrderError(
   return readErrorMessage(payload, "La commande n'a pas pu être créée.");
 }
 
-function buildParams(filters: OrderFilters, cursor?: number) {
+function buildParams(filters: OrderFilters, cursor?: number, bucket?: "today" | "earlier") {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.commercialId) params.set("commercialId", filters.commercialId);
@@ -203,6 +206,7 @@ function buildParams(filters: OrderFilters, cursor?: number) {
   if (filters.to) params.set("to", filters.to);
   params.set("limit", String(PAGE_SIZE));
   if (cursor) params.set("cursor", String(cursor));
+  if (bucket) params.set("bucket", bucket);
   return params;
 }
 
@@ -236,20 +240,30 @@ export function AdminOrdersPanel({
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [confirmationBonNumber, setConfirmationBonNumber] = useState("");
   const [bulkSummary, setBulkSummary] = useState("");
   const [exporting, setExporting] = useState(false);
 
   // Order creation form state
   const [showCreateForm, setShowCreateForm] = useState(false);
 
-  const ordersQuery = useInfiniteQuery({
-    queryKey: orderKeys.list(userId, userRole, { ...filters, limit: PAGE_SIZE }),
-    queryFn: ({ pageParam }) => buildOrderListQueryFn(filters, pageParam)(),
+  const boundary = getAlgiersDayBoundary();
+  const initialHasNoFilters = Object.values(filters).every((value) => value === "");
+  const initialToday = initialOrders
+    .filter((order) => new Date(order.createdAt) >= boundary)
+    .map((order) => normalizeOrder(order));
+  const initialEarlier = initialOrders
+    .filter((order) => new Date(order.createdAt) < boundary)
+    .map((order) => normalizeOrder(order));
+
+  const todayQuery = useInfiniteQuery({
+    queryKey: orderKeys.list(userId, userRole, { ...filters, limit: PAGE_SIZE, bucket: "today" }),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn({ ...filters, bucket: "today" }, pageParam)(),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    initialData: Object.values(filters).every((value) => value === "")
+    initialData: initialHasNoFilters
       ? {
-        pages: [{ data: initialOrders.map((order) => normalizeOrder(order)), nextCursor: initialNextCursor }],
+        pages: [{ data: initialToday, nextCursor: null }],
         pageParams: [undefined as number | undefined],
       }
       : undefined,
@@ -260,17 +274,47 @@ export function AdminOrdersPanel({
     refetchOnReconnect: true,
   });
 
-  const orders = (ordersQuery.data?.pages.flatMap((page) => page.data) ?? []).map((order) =>
+  const earlierQuery = useInfiniteQuery({
+    queryKey: orderKeys.list(userId, userRole, { ...filters, limit: PAGE_SIZE, bucket: "earlier" }),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn({ ...filters, bucket: "earlier" }, pageParam)(),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    initialData: initialHasNoFilters
+      ? {
+        pages: [{ data: initialEarlier, nextCursor: initialNextCursor }],
+        pageParams: [undefined as number | undefined],
+      }
+      : undefined,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+  });
+
+  const todayOrders = (todayQuery.data?.pages.flatMap((page) => page.data) ?? []).map((order) =>
     normalizeOrder(order as unknown as RawOrder)
   );
-  const loading = ordersQuery.isPending;
-  const error = ordersQuery.error instanceof Error ? ordersQuery.error.message : "";
-  const nextCursor = ordersQuery.data?.pages.at(-1)?.nextCursor ?? null;
-  const refreshMessage = ordersQuery.isFetching && !ordersQuery.isPending
-    ? "Actualisation des commandes…"
-    : ordersQuery.dataUpdatedAt
-      ? `Dernière mise à jour : ${formatDateTime(new Date(ordersQuery.dataUpdatedAt).toISOString())}`
+  const earlierOrders = (earlierQuery.data?.pages.flatMap((page) => page.data) ?? []).map((order) =>
+    normalizeOrder(order as unknown as RawOrder)
+  );
+  const orders = [...todayOrders, ...earlierOrders];
+  const loading = todayQuery.isPending || earlierQuery.isPending;
+  const error = todayQuery.error instanceof Error
+    ? todayQuery.error.message
+    : earlierQuery.error instanceof Error
+      ? earlierQuery.error.message
       : "";
+  const nextCursor = earlierQuery.data?.pages.at(-1)?.nextCursor ?? null;
+  const refreshMessage = (todayQuery.isFetching || earlierQuery.isFetching) && !loading
+    ? "Actualisation des commandes…"
+    : Math.max(todayQuery.dataUpdatedAt, earlierQuery.dataUpdatedAt)
+      ? `Dernière mise à jour : ${formatDateTime(new Date(Math.max(todayQuery.dataUpdatedAt, earlierQuery.dataUpdatedAt)).toISOString())}`
+      : "";
+
+  async function refreshBothSections() {
+    await Promise.all([todayQuery.refetch(), earlierQuery.refetch()]);
+  }
 
   function resetFilters() {
     setFilters(EMPTY_FILTERS);
@@ -283,22 +327,53 @@ export function AdminOrdersPanel({
     setBulkSummary("");
   }
 
-  async function runStatusTransition(orderId: number, action: "cancel" | "ship" | "prepare" | "ready") {
+  async function runBonNumberEdit(orderId: number) {
+    setActionPending(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/v1/orders/${orderId}/bon-number`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bonNumber: confirmationBonNumber.trim() }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setActionError(readErrorMessage(payload, "Le numéro de bon n’a pas pu être modifié."));
+        return;
+      }
+      setConfirmState(null);
+      setDetailOrder(null);
+      setBulkSummary(`N° de bon de la commande #${orderId} mis à jour.`);
+      await refreshBothSections();
+      router.refresh();
+    } catch {
+      setActionError("Une erreur inattendue est survenue.");
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function runStatusTransition(orderId: number, action: "cancel" | "ship" | "prepare" | "ready" | "confirm") {
     setActionPending(true);
     setActionError("");
     try {
       const statusMap = {
+        confirm: "CONFIRMED",
         prepare: "PREPARING",
         ready: "READY",
         ship: "SHIPPED",
         cancel: "CANCELLED",
       };
-      const url = action === "cancel" || action === "ship"
+      const url = action === "confirm"
+        ? `/api/v1/orders/${orderId}/confirm`
+        : action === "cancel" || action === "ship"
         ? `/api/v1/orders/${orderId}/${action}`
         : `/api/v1/orders/${orderId}/status`;
-      const body = (action === "prepare" || action === "ready")
-        ? JSON.stringify({ status: statusMap[action] })
-        : undefined;
+      const body = action === "confirm"
+        ? JSON.stringify({ bonNumber: confirmationBonNumber.trim() })
+        : (action === "prepare" || action === "ready")
+          ? JSON.stringify({ status: statusMap[action] })
+          : undefined;
 
       const response = await fetch(url, {
         method: "PATCH",
@@ -315,7 +390,7 @@ export function AdminOrdersPanel({
         setActionError(readErrorMessage(payload, fallback));
         // On 409, reload authoritative state
         if (response.status === 409) {
-          await ordersQuery.refetch();
+          await refreshBothSections();
         }
         return;
       }
@@ -323,12 +398,13 @@ export function AdminOrdersPanel({
       setConfirmState(null);
       setDetailOrder(null);
       setBulkSummary(
-        action === "cancel" ? `Commande #${orderId} annulée.` :
+        action === "confirm" ? `Commande #${orderId} confirmée.` :
+          action === "cancel" ? `Commande #${orderId} annulée.` :
           action === "ship" ? `Commande #${orderId} expédiée.` :
             action === "prepare" ? `Commande #${orderId} en préparation.` :
               `Commande #${orderId} prête.`
       );
-      await ordersQuery.refetch();
+      await refreshBothSections();
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -363,7 +439,7 @@ export function AdminOrdersPanel({
           : `${shipped} commande${shipped > 1 ? "s" : ""} expédiée${shipped > 1 ? "s" : ""
           }${ids.length > 0 ? ` (#${ids.join(", #")})` : ""}.`
       );
-      await ordersQuery.refetch();
+      await refreshBothSections();
       router.refresh();
     } catch {
       setActionError("Une erreur inattendue est survenue.");
@@ -389,11 +465,21 @@ export function AdminOrdersPanel({
   function askConfirm(state: ConfirmState) {
     setDetailOrder(null);
     setActionError("");
+    if (state.kind === "confirm" || state.kind === "edit-bon") setConfirmationBonNumber(state.order.bonNumber ?? "");
+    else setConfirmationBonNumber("");
     setConfirmState(state);
   }
 
   function confirmAction() {
     if (!confirmState) return;
+    if ((confirmState.kind === "confirm" || confirmState.kind === "edit-bon") && !confirmationBonNumber.trim()) {
+      setActionError("Le numéro de bon est requis.");
+      return;
+    }
+    if (confirmState.kind === "edit-bon") {
+      void runBonNumberEdit(confirmState.order.id);
+      return;
+    }
     if (confirmState.kind === "ship-ready") {
       void runBulkShip();
       return;
@@ -405,21 +491,27 @@ export function AdminOrdersPanel({
   const hasFilters = Object.values(filters).some((value) => value !== "");
 
   const confirmTitle =
-    confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
+    confirmState?.kind === "edit-bon" ? `Modifier le numéro de bon #${confirmState.order.id}` :
+      confirmState?.kind === "confirm" ? `Confirmer la commande #${confirmState.order.id} ?` :
+      confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
       confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
         confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
           confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
             "Expédier toutes les commandes prêtes ?";
 
   const confirmMessage =
-    confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
+    confirmState?.kind === "edit-bon" ? "Saisissez le nouveau numéro de bon." :
+      confirmState?.kind === "confirm" ? "Renseignez le numéro de bon pour confirmer cette commande." :
+      confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
       confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
         confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
           confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
             "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
 
   const confirmLabel =
-    confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
+    confirmState?.kind === "edit-bon" ? "Modifier" :
+      confirmState?.kind === "confirm" ? "Confirmer" :
+      confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
       confirmState?.kind === "ship" ? "Confirmer l'expédition" :
         confirmState?.kind === "prepare" ? "Mettre en préparation" :
           confirmState?.kind === "ready" ? "Marquer prête" :
@@ -637,12 +729,25 @@ export function AdminOrdersPanel({
                     </td>
                   </tr>
                 ) : (
-                  visibleOrders.map((order) => {
+                  <>
+                    {todayOrders.length > 0 ? (
+                      <tr>
+                        <td colSpan={9} style={{ background: "#f8fafc", padding: ".8rem 1rem" }}>
+                          <strong style={{
+                            fontWeight:"bolder",
+                            fontSize: "1.05rem",
+                          }}>Commandes d’aujourd’hui</strong>
+                          <span className="badge badge-info" style={{ marginLeft: ".5rem" }}>{todayOrders.length}</span>
+                        </td>
+                      </tr>
+                    ) : null}
+                    {todayOrders.map((order) => {
                     const meta = STATUS_META[order.status];
                     return (
                       <tr key={order.id}>
                         <td>
                           <strong>#{order.id}</strong>
+                          {order.bonNumber ? <div className="muted" style={{ fontSize: ".78rem" }}>Bon : {order.bonNumber}</div> : null}
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(order.createdAt)}</td>
                         <td>
@@ -686,6 +791,15 @@ export function AdminOrdersPanel({
                             >
                               Détail
                             </button>
+                            {order.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+                              <button
+                                type="button"
+                                style={smallButtonStyle}
+                                onClick={() => askConfirm({ kind: "confirm", order })}
+                              >
+                                Confirmer
+                              </button>
+                            ) : null}
                             {order.status === "CONFIRMED" ? (
                               <button
                                 type="button"
@@ -727,7 +841,41 @@ export function AdminOrdersPanel({
                         </td>
                       </tr>
                     );
-                  })
+                    })}
+                    {earlierOrders.length > 0 ? (
+                      <tr>
+                        <td colSpan={9} style={{ background: "#f8fafc", padding: ".8rem 1rem" }}>
+                          <strong>Commandes antérieures</strong>
+                          <span className="badge badge-muted" style={{ marginLeft: ".5rem" }}>{earlierOrders.length}</span>
+                        </td>
+                      </tr>
+                    ) : null}
+                    {earlierOrders.map((order) => {
+                    const meta = STATUS_META[order.status];
+                    return (
+                      <tr key={order.id}>
+                        <td><strong>#{order.id}</strong>{order.bonNumber ? <div className="muted" style={{ fontSize: ".78rem" }}>Bon : {order.bonNumber}</div> : null}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(order.createdAt)}</td>
+                        <td><div style={{ fontWeight: 700 }}>{order.customerName}</div><div className="muted" style={{ fontSize: ".82rem" }}>{order.customerPhone}</div></td>
+                        <td>{order.wilaya}<div className="muted" style={{ fontSize: ".82rem" }}>{order.commune}</div></td>
+                        <td>{order.commercial?.name ?? "—"}</td>
+                        <td>{order.preparedBy?.name ?? "—"}</td>
+                        <td style={{ whiteSpace: "nowrap" }}>{formatMoney(order.totalAmount)}</td>
+                        <td><span className="badge" style={{ background: meta.background, color: meta.color, border: `1px solid ${meta.border}`, whiteSpace: "nowrap" }}>{meta.label}</span></td>
+                        <td>
+                          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
+                            <button type="button" className="button-secondary" style={smallButtonStyle} onClick={() => { setActionError(""); setDetailOrder(order); }}>Détail</button>
+                            {order.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "confirm", order })}>Confirmer</button> : null}
+                            {order.status === "CONFIRMED" ? <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "prepare", order })}>Préparer</button> : null}
+                            {order.status === "PREPARING" ? <button type="button" style={{ ...smallButtonStyle, background: "#087443", color: "#fff" }} onClick={() => askConfirm({ kind: "ready", order })}>Prête</button> : null}
+                            {order.status === "READY" ? <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "ship", order })}>Expédier</button> : null}
+                            {CANCELLABLE_STATUSES.includes(order.status) ? <button type="button" className="button-secondary" style={smallButtonStyle} onClick={() => askConfirm({ kind: "cancel", order })}>Annuler</button> : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                    })}
+                  </>
                 )}
               </tbody>
             </table>
@@ -740,10 +888,17 @@ export function AdminOrdersPanel({
                 {loading ? "Chargement des commandes…" : "Aucune commande trouvée."}
               </div>
             ) : (
-              visibleOrders.map((order) => {
+              visibleOrders.map((order, index) => {
                 const meta = STATUS_META[order.status];
                 return (
-                  <article key={order.id} className="table-card">
+                  <Fragment key={order.id}>
+                    {index === 0 && todayOrders.length > 0 ? (
+                      <h2 style={{ margin: "0 0 -.25rem" }}>Commandes d’aujourd’hui <span className="badge badge-info">{todayOrders.length}</span></h2>
+                    ) : null}
+                    {index === todayOrders.length && earlierOrders.length > 0 ? (
+                      <h3 style={{ margin: "1rem 0 -.25rem" }}>Commandes antérieures <span className="badge badge-muted">{earlierOrders.length}</span></h3>
+                    ) : null}
+                  <article className="table-card">
                     <div className="table-card-header">
                       <div className="table-card-title-group">
                         <span className="table-card-id">#{order.id}</span>
@@ -802,6 +957,15 @@ export function AdminOrdersPanel({
                       >
                         Détail
                       </button>
+                      {order.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+                        <button
+                          type="button"
+                          className="table-card-btn"
+                          onClick={() => askConfirm({ kind: "confirm", order })}
+                        >
+                          Confirmer
+                        </button>
+                      ) : null}
                       {order.status === "CONFIRMED" ? (
                         <button
                           type="button"
@@ -841,6 +1005,7 @@ export function AdminOrdersPanel({
                       ) : null}
                     </div>
                   </article>
+                  </Fragment>
                 );
               })
             )}
@@ -852,10 +1017,10 @@ export function AdminOrdersPanel({
             <button
               type="button"
               className="button-secondary"
-              onClick={() => void ordersQuery.fetchNextPage()}
-              disabled={ordersQuery.isFetchingNextPage}
+              onClick={() => void earlierQuery.fetchNextPage()}
+              disabled={earlierQuery.isFetchingNextPage}
             >
-              {ordersQuery.isFetchingNextPage ? "Chargement…" : "Charger plus de commandes"}
+              {earlierQuery.isFetchingNextPage ? "Chargement…" : "Charger plus"}
             </button>
           </div>
         ) : null}
@@ -938,6 +1103,10 @@ export function AdminOrdersPanel({
                 <p className="muted" style={labelStyle}>Créée le</p>
                 <p style={valueStyle}>{formatDateTime(detailOrder.createdAt)}</p>
               </div>
+              <div>
+                <p className="muted" style={labelStyle}>N° de bon</p>
+                <p style={valueStyle}>{detailOrder.bonNumber ?? "—"}</p>
+              </div>
             </div>
 
             <div className="responsive-table-container" style={{ marginTop: "1.3rem" }}>
@@ -952,8 +1121,8 @@ export function AdminOrdersPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {detailOrder.items.map((item) => (
-                      <tr key={item.id}>
+                    {detailOrder.items.map((item,i) => (
+                      <tr key={i}>
                         <td>
                           {item.productName}{" "}
                           <span className="muted" style={{ fontSize: ".8rem" }}>
@@ -1062,6 +1231,16 @@ export function AdminOrdersPanel({
             ) : null}
 
             <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", marginTop: "1.3rem" }}>
+              {detailOrder.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+                <button type="button" onClick={() => askConfirm({ kind: "confirm", order: detailOrder })}>
+                  Confirmer
+                </button>
+              ) : null}
+              {detailOrder.status !== "CANCELLED" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+                <button type="button" className="button-secondary" onClick={() => askConfirm({ kind: "edit-bon", order: detailOrder })}>
+                  Modifier le N° de bon
+                </button>
+              ) : null}
               {detailOrder.status === "CONFIRMED" ? (
                 <button type="button" onClick={() => askConfirm({ kind: "prepare", order: detailOrder })}>
                   Mettre en préparation
@@ -1106,6 +1285,18 @@ export function AdminOrdersPanel({
           >
             <h2 id="order-confirm-title">{confirmTitle}</h2>
             <p className="muted">{confirmMessage}</p>
+            {confirmState.kind === "confirm" || confirmState.kind === "edit-bon" ? (
+              <label>
+                Numéro de bon
+                <input
+                  value={confirmationBonNumber}
+                  onChange={(event) => setConfirmationBonNumber(event.target.value)}
+                  maxLength={64}
+                  disabled={actionPending}
+                  placeholder="Ex: BON-2026-001"
+                />
+              </label>
+            ) : null}
             {actionError ? (
               <p className="form-error" role="alert">
                 {actionError}
@@ -1137,7 +1328,7 @@ export function AdminOrdersPanel({
           onSuccess={(createdOrderId) => {
             setShowCreateForm(false);
             setBulkSummary(`Commande #${createdOrderId} créée avec succès.`);
-            void ordersQuery.refetch();
+            void refreshBothSections();
             router.refresh();
           }}
           onClose={() => setShowCreateForm(false)}
@@ -1261,6 +1452,7 @@ function ManagerOrderCreateForm({
   const [customerPhone, setCustomerPhone] = useState("");
   const [wilaya, setWilaya] = useState("");
   const [commune, setCommune] = useState("");
+  const [bonNumber, setBonNumber] = useState("");
   const [reductionInput, setReductionInput] = useState("0");
 
   const communesOptions = useMemo(
@@ -1352,6 +1544,7 @@ function ManagerOrderCreateForm({
     setCustomerPhone("");
     setWilaya("");
     setCommune("");
+    setBonNumber("");
     setReductionInput("0");
     setError("");
   }
@@ -1400,6 +1593,7 @@ function ManagerOrderCreateForm({
       wilaya: string;
       commune: string;
       commercialId?: number;
+      bonNumber?: string;
       reductionType: "FIXED";
       reductionValue: number;
     } = {
@@ -1417,6 +1611,9 @@ function ManagerOrderCreateForm({
 
     if (commercialId) {
       body.commercialId = Number(commercialId);
+    }
+    if ((userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") && bonNumber.trim()) {
+      body.bonNumber = bonNumber.trim();
     }
 
     try {
@@ -1529,6 +1726,20 @@ function ManagerOrderCreateForm({
               placeholder="ex: 0550 12 34 56"
             />
           </label>
+          {(userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+            <label htmlFor={`${formId}-bon`}>
+              Numéro de bon <span className="muted">(facultatif)</span>
+              <input
+                id={`${formId}-bon`}
+                name="bonNumber"
+                value={bonNumber}
+                onChange={(event) => setBonNumber(event.target.value)}
+                maxLength={64}
+                disabled={pending}
+                placeholder="Ex: BON-2026-001"
+              />
+            </label>
+          ) : null}
           <label htmlFor={`${formId}-wilaya`}>
             Wilaya
             <select

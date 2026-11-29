@@ -103,6 +103,7 @@ test.describe("superadmin user management CRUD and hybrid archiving", () => {
       name: "Huile Olive 1L",
       price: "950.00",
       isAvailable: true,
+      stockQuantity: 100,
       createdById: admin.id,
     });
 

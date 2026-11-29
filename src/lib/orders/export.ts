@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import type { SafeOrder } from "./types";
 
 const STATUS_LABELS: Record<SafeOrder["status"], string> = {
+  PENDING: "En attente",
   CONFIRMED: "Confirmée",
   PREPARING: "En préparation",
   READY: "Prête",
@@ -42,6 +43,7 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
 
   ordersSheet.columns = [
     { header: "N° commande", key: "id", width: 14 },
+    { header: "N° de bon", key: "bonNumber", width: 18 },
     { header: "Date", key: "createdAt", width: 20 },
     { header: "Client", key: "customerName", width: 28 },
     { header: "Téléphone", key: "customerPhone", width: 18 },
@@ -59,11 +61,12 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
   ];
 
   ordersSheet.getRow(1).font = { bold: true };
-  ordersSheet.autoFilter = { from: "A1", to: "J1" };
+  ordersSheet.autoFilter = { from: "A1", to: "K1" };
 
   for (const order of orders) {
     ordersSheet.addRow({
       id: order.id,
+      bonNumber: order.bonNumber ?? "",
       createdAt: formatDateTime(order.createdAt),
       customerName: order.customerName,
       customerPhone: order.customerPhone,

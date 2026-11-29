@@ -40,6 +40,7 @@ export function buildOrderParams(
     wilaya?: string;
     from?: string;
     to?: string;
+    bucket?: "today" | "earlier";
     limit?: number;
     cursor?: number;
   }
@@ -51,6 +52,7 @@ export function buildOrderParams(
   if (filters.wilaya?.trim()) params.set("wilaya", filters.wilaya.trim());
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
+  if (filters.bucket) params.set("bucket", filters.bucket);
   params.set("limit", String(filters.limit ?? 50));
   if (filters.cursor) params.set("cursor", String(filters.cursor));
   return params.toString();

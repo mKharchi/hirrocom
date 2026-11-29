@@ -41,6 +41,7 @@ export function toClientOrder(order: SafeOrder | ClientOrder): ClientOrder {
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING: "En attente",
   CONFIRMED: "Confirmée",
   PREPARING: "En préparation",
   READY: "Prête",
@@ -50,6 +51,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const ORDER_STATUS_BADGES: Record<OrderStatus, string> = {
+  PENDING: "badge badge-muted",
   CONFIRMED: "badge badge-info",
   PREPARING: "badge badge-warning",
   READY: "badge badge-success",

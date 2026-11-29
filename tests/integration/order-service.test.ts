@@ -4,6 +4,7 @@ import { listOrderOwnerCandidates } from "@/lib/auth/service";
 import { AuthorizationError } from "@/lib/auth/types";
 import {
   cancelOrder,
+  confirmOrder,
   claimOrder,
   createOrder,
   getOrderById,
@@ -70,6 +71,7 @@ async function placeOrder(
     commune: string;
     reductionType: "PERCENTAGE" | "FIXED" | null;
     reductionValue: number | null;
+    status: OrderStatus;
   }> = {}
 ): Promise<SafeOrder> {
   const result = await createOrder(
@@ -85,6 +87,10 @@ async function placeOrder(
     commercialId
   );
   if (!result.ok) throw new Error(`Order creation failed: ${result.reason}`);
+  await setStatus(result.order.id, overrides.status ?? "CONFIRMED");
+  if ((overrides.status ?? "CONFIRMED") !== "PENDING") {
+    result.order.status = overrides.status ?? "CONFIRMED";
+  }
   return result.order;
 }
 
@@ -104,6 +110,30 @@ beforeAll(async () => {
 });
 
 beforeEach(cleanDatabase);
+
+describe("pending and confirmation workflow", () => {
+  it("defaults to pending and confirms with a bon number without reserving stock again", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Nora");
+    const manager = await createUser("ORDER_MANAGER", "manager", "Manager");
+    const product = await createProduct(1, "Produit", "100.00");
+    const order = await placeOrder(
+      commercial.id,
+      [{ productId: product.id, quantity: 2 }],
+      { status: "PENDING" }
+    );
+
+    expect(order.status).toBe("PENDING");
+    expect(order.bonNumber).toBeNull();
+    expect((await db.orm.public.Product.first({ id: product.id }))?.stockQuantity).toBe(98);
+
+    const confirmed = await confirmOrder(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "  BON-100  ");
+    expect(confirmed.ok).toBe(true);
+    if (!confirmed.ok) return;
+    expect(confirmed.order.status).toBe("CONFIRMED");
+    expect(confirmed.order.bonNumber).toBe("BON-100");
+    expect((await db.orm.public.Product.first({ id: product.id }))?.stockQuantity).toBe(98);
+  });
+});
 
 describe("order creation snapshots and totals", () => {
   it("reserves the full ordered quantity and disables a product when stock reaches zero", async () => {
@@ -152,6 +182,7 @@ describe("order creation snapshots and totals", () => {
       {
         id: expect.any(Number),
         productId: 1001,
+        productReference: 1001,
         productName: "Café Arabica 250g",
         quantity: 2,
         unitPrice: "600.00",
@@ -159,6 +190,7 @@ describe("order creation snapshots and totals", () => {
       {
         id: expect.any(Number),
         productId: 1002,
+        productReference: 1002,
         productName: "Thé Vert 100g",
         quantity: 3,
         unitPrice: "550.50",

@@ -15,6 +15,7 @@ import {
   toClientOrder,
   type ClientOrder,
 } from "../order-ui";
+import { getAlgiersDayBoundary } from "@/lib/orders/date";
 
 export function OrdersPanel({
   currentUserId,
@@ -39,21 +40,18 @@ export function OrdersPanel({
       ? `Dernière mise à jour : ${new Date(ordersQuery.dataUpdatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
       : "";
 
-  // Categorize orders by status
-  const activeOrders = useMemo(
-    () =>
-      orders
-        .filter((o) => o.status === "CONFIRMED" || o.status === "PREPARING" || o.status === "READY")
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    [orders]
+  const boundary = getAlgiersDayBoundary();
+  const todayOrders = useMemo(
+    () => orders
+      .filter((order) => new Date(order.createdAt) >= boundary)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [orders, boundary]
   );
-
-  const historyOrders = useMemo(
-    () =>
-      orders
-        .filter((o) => o.status === "SHIPPED" || o.status === "DELIVERED" || o.status === "CANCELLED")
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [orders]
+  const earlierOrders = useMemo(
+    () => orders
+      .filter((order) => new Date(order.createdAt) < boundary)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [orders, boundary]
   );
 
   const selectedFinancials = selected ? orderFinancials(selected) : null;
@@ -82,11 +80,11 @@ export function OrdersPanel({
         </p>
       ) : null}
       {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
-      {activeOrders.length > 0 ? (
+      {todayOrders.length > 0 ? (
         <section className="card">
           <h2 style={{ marginBottom: "1rem" }}>
-            Commandes en cours{" "}
-            <span className="badge badge-info">{activeOrders.length}</span>
+            Commandes d’aujourd’hui{" "}
+            <span className="badge badge-info">{todayOrders.length}</span>
           </h2>
           <div className="responsive-table-container">
             <div className="table-desktop-view table-wrap">
@@ -102,7 +100,7 @@ export function OrdersPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {activeOrders.map((order) => (
+                  {todayOrders.map((order) => (
                     <tr key={order.id}>
                       <td><strong>#{order.id}</strong></td>
                       <td>
@@ -134,7 +132,7 @@ export function OrdersPanel({
               </table>
             </div>
             <div className="table-cards-view">
-              {activeOrders.map((order) => (
+              {todayOrders.map((order) => (
                 <article key={order.id} className="table-card">
                   <div className="table-card-header">
                     <div className="table-card-title-group">
@@ -176,7 +174,7 @@ export function OrdersPanel({
         </section>
       ) : null}
 
-      {historyOrders.length > 0 ? (
+      {earlierOrders.length > 0 ? (
         <details className="card" style={{ cursor: "pointer" }}>
           <summary
             style={{
@@ -189,8 +187,8 @@ export function OrdersPanel({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-              <span>Historique</span>
-              <span className="badge badge-muted">{historyOrders.length}</span>
+              <span>Commandes antérieures</span>
+              <span className="badge badge-muted">{earlierOrders.length}</span>
             </div>
             <span className="muted" style={{ fontSize: "0.82rem", fontWeight: "normal" }}>
               (Expédiées, livrées et annulées — cliquer pour déplier)
@@ -210,7 +208,7 @@ export function OrdersPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {historyOrders.map((order) => (
+                  {earlierOrders.map((order) => (
                     <tr key={order.id}>
                       <td><strong>#{order.id}</strong></td>
                       <td>
@@ -242,7 +240,7 @@ export function OrdersPanel({
               </table>
             </div>
             <div className="table-cards-view">
-              {historyOrders.map((order) => (
+              {earlierOrders.map((order) => (
                 <article key={order.id} className="table-card">
                   <div className="table-card-header">
                     <div className="table-card-title-group">
@@ -354,6 +352,7 @@ export function OrdersPanel({
             </div>
 
             <dl className="detail-list" style={{ marginTop: "1.2rem" }}>
+              <div><dt>N° de bon</dt><dd>{selected.bonNumber ?? "—"}</dd></div>
               <div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div>
               <div><dt>Wilaya</dt><dd>{selected.wilaya}</dd></div>
               <div><dt>Commune</dt><dd>{selected.commune}</dd></div>

@@ -16,8 +16,9 @@ export default async function AdminOrdersPage() {
   if (!user) redirect("/connexion");
   if (!canManageOrders(user)) redirect(homePathFor(user.role));
 
-  const [orders, owners] = await Promise.all([
-    listOrders({ limit: 50 }),
+  const [todayOrders, earlierOrders, owners] = await Promise.all([
+    listOrders({ bucket: "today", limit: 50 }),
+    listOrders({ bucket: "earlier", limit: 50 }),
     listOrderOwnerCandidates(),
   ]);
   const commercials = owners.filter((item) => item.role === "COMMERCIAL");
@@ -31,8 +32,8 @@ export default async function AdminOrdersPage() {
         </header>
         <AdminOrdersPanel
           userId={user.id}
-          initialOrders={orders.data}
-          initialNextCursor={orders.nextCursor}
+          initialOrders={[...todayOrders.data, ...earlierOrders.data]}
+          initialNextCursor={earlierOrders.nextCursor}
           commercials={commercials}
           owners={owners}
           userRole={user.role}

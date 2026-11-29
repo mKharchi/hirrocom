@@ -23,6 +23,7 @@ export type OrderFilters = {
   wilaya?: string;
   from?: string;
   to?: string;
+  bucket?: "today" | "earlier";
   limit?: number;
   cursor?: number;
 };

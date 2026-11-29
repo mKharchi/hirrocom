@@ -151,6 +151,7 @@ test.describe("product update, hybrid delete, archive, and RBAC", () => {
       name: "Produit Modifiable",
       price: "400.00",
       isAvailable: true,
+      stockQuantity: 100,
       createdById: adminRow?.id,
     });
     await db.orm.public.Product.create({
@@ -159,6 +160,7 @@ test.describe("product update, hybrid delete, archive, and RBAC", () => {
       name: "Produit Historique",
       price: "890.00",
       isAvailable: true,
+      stockQuantity: 100,
       createdById: adminRow?.id,
     });
 

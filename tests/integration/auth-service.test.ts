@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/service";
 import { hashPassword } from "@/lib/auth/password";
 import { clearFailedLogins, getLoginLock, recordFailedLogin } from "@/lib/auth/throttle";
-import { createOrder, claimOrder, resolveOrderCommercialId } from "@/lib/orders/service";
+import { createOrder, claimOrder, resolveOrderCommercialId, confirmOrder } from "@/lib/orders/service";
 import { createProduct as createProductService } from "@/lib/products/service";
 import { db } from "@/prisma/db";
 
@@ -221,7 +221,7 @@ describe("authentication database services", () => {
 
     // Record is gone and username is reusable
     expect(await db.orm.public.User.first({ id: pm!.id })).toBeNull();
-    const productAfter = await db.orm.public.Product.first({ id: 301 });
+    const productAfter = await db.orm.public.Product.first({ id: createdProduct!.id });
     expect(productAfter?.createdById).toBeNull();
     const childAfter = await db.orm.public.User.first({ id: createdChild!.id });
     expect(childAfter?.createdById).toBeNull();
@@ -263,7 +263,7 @@ describe("authentication database services", () => {
       },
       admin.id
     );
-    await createProduct({ reference: 401, name: "Thé Vert", price: "300.00", isAvailable: true }, admin.id);
+    const archiveProduct = await createProduct({ reference: 401, name: "Thé Vert", price: "300.00", isAvailable: true }, admin.id);
 
     const orderResult = await createOrder(
       {
@@ -271,13 +271,14 @@ describe("authentication database services", () => {
         customerPhone: "0550123456",
         wilaya: "Alger",
         commune: "Hydra",
-        items: [{ productId: 401, quantity: 2 }],
+        items: [{ productId: archiveProduct!.id, quantity: 2 }],
       },
       commercial!.id
     );
     expect(orderResult.ok).toBe(true);
     if (!orderResult.ok) return;
 
+    await confirmOrder(orderResult.order.id, { id: admin.id, role: "SUPERADMIN" }, "BON-ARCHIVE");
     await claimOrder(orderResult.order.id, stockManager!.id);
 
     const commSession = await createSession(commercial!.id);

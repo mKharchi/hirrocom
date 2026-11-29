@@ -9,6 +9,7 @@ enum UserRole {
 }
 
 enum OrderStatus {
+  PENDING
   CONFIRMED
   PREPARING
   READY
@@ -98,7 +99,8 @@ model Order {
   reductionValue  NumericString(10, 2)?
   reductionAmount NumericString(10, 2)
   totalAmount     NumericString(10, 2)
-  status          OrderStatus          @default(CONFIRMED)
+  status          OrderStatus          @default(PENDING)
+  bonNumber       String?
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
   createdAt       DateTime             @default(now()) @onCreate(now())

@@ -4,6 +4,8 @@ import type { SafeOrder, SafeOrderItem, SafeOrderUser } from "./types";
 import { createOrderSchema, type CreateOrderInput } from "./validation";
 import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
 import { canCancelOrders } from "@/lib/auth/permissions";
+import { getAlgiersDayBoundary } from "./date";
+import { bonNumberSchema } from "./validation";
 
 type OrderRow = {
   id: number;
@@ -21,6 +23,7 @@ type OrderRow = {
   reductionAmount: string;
   totalAmount: string;
   status: SafeOrder["status"];
+  bonNumber: string | null;
   items: {
     id: number;
     productId: number;
@@ -52,6 +55,7 @@ function toSafeOrder(order: OrderRow): SafeOrder {
     reductionAmount: order.reductionAmount,
     totalAmount: order.totalAmount,
     status: order.status,
+    bonNumber: order.bonNumber,
     items: order.items.map(
       (item): SafeOrderItem => ({
         id: item.id,
@@ -133,9 +137,11 @@ export async function resolveOrderCommercialId(
 
 export async function createOrder(
   input: CreateOrderInput,
-  commercialId: number
+  commercialId: number,
+  options: { confirmDirectly?: boolean } = {}
 ): Promise<CreateOrderResult> {
   const parsed = createOrderSchema.parse(input);
+  const bonNumber = parsed.bonNumber ?? null;
 
   return db.transaction(async (tx) => {
     const productIds = parsed.items.map((item) => item.productId);
@@ -212,6 +218,8 @@ export async function createOrder(
       reductionValue,
       reductionAmount: reductionAmount.toFixed(2),
       totalAmount: totalAmount.toFixed(2),
+      status: options.confirmDirectly && bonNumber ? "CONFIRMED" : "PENDING",
+      bonNumber,
     });
 
     for (const item of parsed.items) {
@@ -245,10 +253,17 @@ export type ListOrdersOptions = {
   to?: string;
   limit?: number;
   cursor?: number;
+  bucket?: "today" | "earlier";
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function applyOrderFilters(query: any, options: ListOrdersOptions) {
+  if (options.bucket) {
+    const boundary = getAlgiersDayBoundary();
+    query = options.bucket === "today"
+      ? query.where((o: any) => o.createdAt.gte(boundary))
+      : query.where((o: any) => o.createdAt.lt(boundary));
+  }
   if (options.commercialId !== undefined) {
     query = query.where((o: any) => o.commercialId.eq(options.commercialId!));
   }
@@ -268,7 +283,11 @@ function applyOrderFilters(query: any, options: ListOrdersOptions) {
     const term = options.search.trim();
     if (term) {
       query = query.where((o: any) =>
-        or(o.customerName.ilike(`%${term}%`), o.customerPhone.ilike(`%${term}%`))
+        or(
+          o.customerName.ilike(`%${term}%`),
+          o.customerPhone.ilike(`%${term}%`),
+          o.bonNumber.ilike(`%${term}%`)
+        )
       );
     }
   }
@@ -357,6 +376,53 @@ async function recordHistory(
   });
 }
 
+export async function confirmOrder(
+  orderId: number,
+  actor: Actor,
+  bonNumber: string
+): Promise<TransitionResult> {
+  if (actor.role !== "SUPERADMIN" && actor.role !== "ORDER_MANAGER") {
+    return { ok: false, reason: "forbidden" };
+  }
+  const parsedBonNumber = bonNumberSchema.parse(bonNumber);
+
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("PENDING"))
+      .updateAndCount({ status: "CONFIRMED", bonNumber: parsedBonNumber });
+    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+    await tx.orm.public.OrderStatusHistory.create({
+      orderId,
+      actorId: actor.id,
+      previousStatus: "PENDING",
+      nextStatus: "CONFIRMED",
+    });
+    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
+    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+  });
+}
+
+export async function editBonNumber(
+  orderId: number,
+  actor: Actor,
+  bonNumber: string
+): Promise<TransitionResult> {
+  if (actor.role !== "SUPERADMIN" && actor.role !== "ORDER_MANAGER") {
+    return { ok: false, reason: "forbidden" };
+  }
+  const parsedBonNumber = bonNumberSchema.parse(bonNumber);
+  const existing = await db.orm.public.Order.first({ id: orderId });
+  if (!existing) return { ok: false, reason: "not_found" };
+  if (existing.status === "CANCELLED") return { ok: false, reason: "conflict" };
+  const count = await db.orm.public.Order.where({ id: orderId })
+    .where((o) => o.status.neq("CANCELLED"))
+    .updateAndCount({ bonNumber: parsedBonNumber });
+  if (count === 0) return { ok: false, reason: "conflict" };
+  return { ok: true, order: await reloadOrder(orderId) };
+}
+
 /**
  * Transition CONFIRMED → PREPARING and assign the preparer.
  * Managers (SUPERADMIN, ORDER_MANAGER, STOCK_MANAGER) may claim any order;
@@ -388,8 +454,7 @@ export async function markOrderReady(
 ): Promise<TransitionResult> {
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
-
-  
+  if (existing.preparedById !== actorId) return { ok: false, reason: "forbidden" };
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.eq("PREPARING"))
     .updateAndCount({ status: "READY" });

@@ -1,6 +1,7 @@
 import type { OrderStatus } from "@/lib/orders/types";
 
 export const STATUS_ORDER: OrderStatus[] = [
+  "PENDING",
   "CONFIRMED",
   "PREPARING",
   "READY",
@@ -13,6 +14,12 @@ export const STATUS_META: Record<
   OrderStatus,
   { label: string; background: string; color: string; border: string }
 > = {
+  PENDING: {
+    label: "En attente",
+    background: "#f2f4f7",
+    color: "#667085",
+    border: "#d0d5dd",
+  },
   CONFIRMED: {
     label: "Confirmée",
     background: "#e8eef8",

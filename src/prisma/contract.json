@@ -41,6 +41,10 @@
             "codecId": "pg/text@1",
             "members": [
               {
+                "name": "PENDING",
+                "value": "PENDING"
+              },
+              {
                 "name": "CONFIRMED",
                 "value": "CONFIRMED"
               },
@@ -191,6 +195,13 @@
           },
           "Order": {
             "fields": {
+              "bonNumber": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "commercialId": {
                 "nullable": false,
                 "type": {
@@ -397,6 +408,9 @@
             },
             "storage": {
               "fields": {
+                "bonNumber": {
+                  "column": "bonNumber"
+                },
                 "commercialId": {
                   "column": "commercialId"
                 },
@@ -1308,12 +1322,17 @@
                   "prefix": "Order_reductionType_check"
                 },
                 {
-                  "expression": "\"status\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "Order_status_check_3bd570c9",
+                  "expression": "\"status\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "Order_status_check_d576a3d8",
                   "prefix": "Order_status_check"
                 }
               ],
               "columns": {
+                "bonNumber": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "commercialId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -1394,7 +1413,7 @@
                   "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
-                    "value": "CONFIRMED"
+                    "value": "PENDING"
                   },
                   "nullable": false,
                   "valueSet": {
@@ -1659,13 +1678,13 @@
             "OrderStatusHistory": {
               "checks": [
                 {
-                  "expression": "\"nextStatus\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderStatusHistory_nextStatus_check_f3591938",
+                  "expression": "\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "OrderStatusHistory_nextStatus_check_c9cc4de8",
                   "prefix": "OrderStatusHistory_nextStatus_check"
                 },
                 {
-                  "expression": "\"previousStatus\" IN ('CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderStatusHistory_previousStatus_check_32fccffd",
+                  "expression": "\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
+                  "name": "OrderStatusHistory_previousStatus_check_e2723c07",
                   "prefix": "OrderStatusHistory_previousStatus_check"
                 }
               ],
@@ -2195,6 +2214,7 @@
             "OrderStatus": {
               "kind": "valueSet",
               "values": [
+                "PENDING",
                 "CONFIRMED",
                 "PREPARING",
                 "READY",
@@ -2226,7 +2246,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e363bc3080e77cf1619475d9eef41d00f4c4420f90ec9c9a44673beaae3a99b5"
+    "storageHash": "4c8ec05c3b9f9ebe4f98ba9dd26d811aaa2d3ec184ab1c01e9418307dfb4f4d7"
   },
   "execution": {
     "executionHash": "f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44",

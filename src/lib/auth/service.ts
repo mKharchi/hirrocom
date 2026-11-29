@@ -142,6 +142,8 @@ export async function createUser(
 ): Promise<ManagedUser | null> {
   const duplicate = await db.orm.public.User.first({ username: input.username });
   if (duplicate) return null;
+  const reservedArchive = await db.orm.public.User.first({ archivedUsername: input.username });
+  if (reservedArchive) return null;
 
   const passwordHash = await hashPassword(input.password);
   const user = await db.orm.public.User.create({

@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e363bc3080e77cf1619475d9eef41d00f4c4420f90ec9c9a44673beaae3a99b5'>;
+  StorageHashBase<'4c8ec05c3b9f9ebe4f98ba9dd26d811aaa2d3ec184ab1c01e9418307dfb4f4d7'>;
 export type ExecutionHash =
   ExecutionHashBase<'f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44'>;
 export type ProfileHash =
@@ -285,23 +285,23 @@ type FieldTypeOverrides = {
         };
         readonly status: {
           readonly output:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
           readonly input:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         };
       };
       readonly OrderStatusHistory: {
         readonly nextStatus: {
           readonly output:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
           readonly input:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         };
         readonly previousStatus: {
           readonly output:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
           readonly input:
-            'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         };
       };
       readonly User: {
@@ -340,20 +340,23 @@ type ColumnTypeOverrides = {
       };
       readonly status: {
         readonly output:
-          'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-        readonly input: 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
       };
     };
     readonly OrderStatusHistory: {
       readonly nextStatus: {
         readonly output:
-          'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-        readonly input: 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
       };
       readonly previousStatus: {
         readonly output:
-          'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
-        readonly input: 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
       };
     };
     readonly User: {
@@ -392,6 +395,7 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type public_Order = {
+    bonNumber: FieldOutputTypes['public']['Order']['bonNumber'];
     commercialId: FieldOutputTypes['public']['Order']['commercialId'];
     commune: FieldOutputTypes['public']['Order']['commune'];
     createdAt: FieldOutputTypes['public']['Order']['createdAt'];
@@ -580,6 +584,12 @@ type ContractBase = Omit<
             };
             readonly Order: {
               columns: {
+                readonly bonNumber: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly commercialId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -654,7 +664,7 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: {
                     readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'CONFIRMED'>;
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
                   };
                   readonly many: false;
                 };
@@ -1261,6 +1271,7 @@ type ContractBase = Omit<
             readonly OrderStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
+                'PENDING',
                 'CONFIRMED',
                 'PREPARING',
                 'READY',
@@ -1371,6 +1382,10 @@ type ContractBase = Omit<
           };
           readonly Order: {
             readonly fields: {
+              readonly bonNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly commercialId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1502,6 +1517,7 @@ type ContractBase = Omit<
               readonly table: 'Order';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly bonNumber: { readonly column: 'bonNumber' };
                 readonly commercialId: { readonly column: 'commercialId' };
                 readonly commune: { readonly column: 'commune' };
                 readonly createdAt: { readonly column: 'createdAt' };
@@ -2011,6 +2027,7 @@ type ContractBase = Omit<
           readonly OrderStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
               { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
               { readonly name: 'PREPARING'; readonly value: 'PREPARING' },
               { readonly name: 'READY'; readonly value: 'READY' },
@@ -2039,6 +2056,7 @@ type ContractBase = Omit<
         };
         readonly enumMemberTypes?: {
           readonly OrderStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
             { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
             { readonly name: 'PREPARING'; readonly value: 'PREPARING' },
             { readonly name: 'READY'; readonly value: 'READY' },

@@ -1,4 +1,5 @@
 export type OrderStatus =
+  | "PENDING"
   | "CONFIRMED"
   | "PREPARING"
   | "READY"
@@ -39,6 +40,7 @@ export type SafeOrder = {
   reductionAmount: string;
   totalAmount: string;
   status: OrderStatus;
+  bonNumber: string | null;
   items: SafeOrderItem[];
   createdAt: Date;
   updatedAt: Date;

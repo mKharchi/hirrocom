@@ -86,6 +86,7 @@ test.describe("order workflow API and manager order creation", () => {
       name: "Café Arabica 250g",
       price: "600.00",
       isAvailable: true,
+      stockQuantity: 100,
       createdById: admin.id,
     });
     await db.orm.public.Product.create({
@@ -94,6 +95,7 @@ test.describe("order workflow API and manager order creation", () => {
       name: "Thé Vert 100g",
       price: "500.00",
       isAvailable: true,
+      stockQuantity: 100,
       createdById: admin.id,
     });
     await db.orm.public.Product.create({
@@ -102,6 +104,7 @@ test.describe("order workflow API and manager order creation", () => {
       name: "SucreRupture 1kg",
       price: "150.00",
       isAvailable: false,
+      stockQuantity: 0,
       createdById: admin.id,
     });
   });
@@ -220,7 +223,7 @@ test.describe("order workflow API and manager order creation", () => {
       const createdBody = await created.json();
       const order = createdBody.data;
       expect(order).toMatchObject({
-        status: "CONFIRMED",
+        status: "PENDING",
         totalAmount: "1700.00",
         customerName: "Amine Bensalem",
       });
@@ -235,6 +238,10 @@ test.describe("order workflow API and manager order creation", () => {
       expect((await admin.get(`/api/v1/orders/${order.id}`)).status()).toBe(200);
 
       // Commercials cannot claim preparation; managers claim and mark orders ready.
+      const confirmation = await orderManager.patch(`/api/v1/orders/${order.id}/confirm`, {
+        data: { bonNumber: "BON-E2E-001" },
+      });
+      expect(confirmation.status()).toBe(200);
       expect((await commercialB.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(403);
       const claimed = await stockManager.patch(`/api/v1/orders/${order.id}/claim`);
       expect(claimed.status()).toBe(200);
@@ -294,6 +301,9 @@ test.describe("order workflow API and manager order creation", () => {
       const second = (await secondCreated.json()).data;
       expect(second.totalAmount).toBe("1500.00");
 
+      expect((await orderManager.patch(`/api/v1/orders/${second.id}/confirm`, {
+        data: { bonNumber: "BON-E2E-002" },
+      })).status()).toBe(200);
       expect((await stockManager.patch(`/api/v1/orders/${second.id}/claim`)).status()).toBe(200);
       expect((await stockManager.patch(`/api/v1/orders/${second.id}/ready`)).status()).toBe(200);
 

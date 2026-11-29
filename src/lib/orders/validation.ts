@@ -23,6 +23,12 @@ const commune = z
   .min(2, "La commune est requise.")
   .max(100, "La commune est trop longue.");
 
+export const bonNumberSchema = z
+  .string()
+  .trim()
+  .min(1, "Le numéro de bon est requis.")
+  .max(64, "Le numéro de bon ne doit pas dépasser 64 caractères.");
+
 const orderItem = z.object({
   productId: z.coerce
     .number()
@@ -50,6 +56,13 @@ export const createOrderSchema = z
     commune,
     // Required only when a superadmin or order manager creates an order on behalf of a commercial.
     commercialId: z.coerce.number().int().positive().optional(),
+    bonNumber: z
+      .string()
+      .trim()
+      .min(1, "Le numéro de bon est requis.")
+      .max(64, "Le numéro de bon ne doit pas dépasser 64 caractères.")
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
     reductionType: z.enum(["PERCENTAGE", "FIXED"]).nullable().optional(),
     reductionValue: z.coerce
       .number()
@@ -83,7 +96,7 @@ const isoDate = z
 
 export const listOrdersQuerySchema = z.object({
   status: z
-    .enum(["CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED", "CANCELLED"])
+    .enum(["PENDING", "CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED", "CANCELLED"])
     .optional(),
   commercialId: z.coerce.number().int().positive().optional(),
   preparedById: z.coerce.number().int().positive().optional(),
@@ -96,6 +109,7 @@ export const listOrdersQuerySchema = z.object({
   to: isoDate.optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   cursor: z.coerce.number().int().positive().optional(),
+  bucket: z.enum(["today", "earlier"]).optional(),
 });
 
 export type ListOrdersQuery = z.input<typeof listOrdersQuerySchema>;

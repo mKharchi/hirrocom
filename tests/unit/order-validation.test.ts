@@ -21,6 +21,13 @@ function errorsFor(input: unknown): string[] {
 }
 
 describe("createOrderSchema", () => {
+  it("trims and bounds the optional bon number", () => {
+    expect(createOrderSchema.parse({ ...validOrder, bonNumber: "  BON-001  " }).bonNumber).toBe("BON-001");
+    expect(createOrderSchema.parse({ ...validOrder, bonNumber: "" }).bonNumber).toBeUndefined();
+    expect(errorsFor({ ...validOrder, bonNumber: "x".repeat(65) })).toContain(
+      "Le numéro de bon ne doit pas dépasser 64 caractères."
+    );
+  });
   it("accepts a valid order and coerces string IDs and quantities", () => {
     const parsed = createOrderSchema.parse({
       ...validOrder,
@@ -177,6 +184,7 @@ describe("createOrderSchema", () => {
 describe("listOrdersQuerySchema", () => {
   it("accepts every workflow status and coerces numeric filters", () => {
     for (const status of [
+      "PENDING",
       "CONFIRMED",
       "PREPARING",
       "READY",
@@ -206,7 +214,7 @@ describe("listOrdersQuerySchema", () => {
   });
 
   it("rejects unknown statuses and invalid dates", () => {
-    expect(() => listOrdersQuerySchema.parse({ status: "PENDING" })).toThrow();
+    expect(() => listOrdersQuerySchema.parse({ status: "UNKNOWN" })).toThrow();
     expect(() => listOrdersQuerySchema.parse({ from: "01/01/2026" })).toThrow();
     expect(() => listOrdersQuerySchema.parse({ to: "2026-13-01" })).toThrow();
   });
