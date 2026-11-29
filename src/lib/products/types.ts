@@ -1,5 +1,6 @@
 export type SafeProduct = {
   id: number;
+  reference: number;
   name: string;
   price: string;
   isAvailable: boolean;

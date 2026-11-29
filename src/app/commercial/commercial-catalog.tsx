@@ -170,7 +170,7 @@ export function CommercialCatalog({
     const matchesSearch =
       search === "" ||
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      String(p.id).includes(search);
+      String(p.reference).includes(search);
 
     const matchesFilter =
       filter === "all" ||
@@ -410,7 +410,7 @@ export function CommercialCatalog({
                     )}
                   </div>
                   <div className="product-card-content">
-                    <span className="product-card-id">#{product.id}</span>
+                    <span className="product-card-id">#{product.reference}</span>
                     <h3 className="product-card-title">{product.name}</h3>
                     <p className="product-card-price">
                       {Number(product.price).toLocaleString("fr-FR", {

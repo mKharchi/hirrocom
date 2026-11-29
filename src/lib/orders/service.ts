@@ -8,9 +8,9 @@ import { canCancelOrders } from "@/lib/auth/permissions";
 type OrderRow = {
   id: number;
   commercialId: number;
-  commercial: SafeOrderUser | null;
+  commercial: (SafeOrderUser & { archivedUsername?: string | null }) | null;
   preparedById: number | null;
-  preparedBy: SafeOrderUser | null;
+  preparedBy: (SafeOrderUser & { archivedUsername?: string | null }) | null;
   customerName: string;
   customerPhone: string;
   wilaya: string;
@@ -24,6 +24,7 @@ type OrderRow = {
   items: {
     id: number;
     productId: number;
+    productReference: number;
     productName: string;
     quantity: number;
     unitPrice: string;
@@ -33,12 +34,14 @@ type OrderRow = {
 };
 
 function toSafeOrder(order: OrderRow): SafeOrder {
+  const displayUser = (user: OrderRow["commercial"]): SafeOrderUser | null =>
+    user ? { id: user.id, name: user.name, username: user.archivedUsername ?? user.username } : null;
   return {
     id: order.id,
     commercialId: order.commercialId,
-    commercial: order.commercial,
+    commercial: displayUser(order.commercial),
     preparedById: order.preparedById,
-    preparedBy: order.preparedBy,
+    preparedBy: displayUser(order.preparedBy),
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     wilaya: order.wilaya,
@@ -53,6 +56,7 @@ function toSafeOrder(order: OrderRow): SafeOrder {
       (item): SafeOrderItem => ({
         id: item.id,
         productId: item.productId,
+        productReference: item.productReference,
         productName: item.productName,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
@@ -69,10 +73,10 @@ function toSafeOrder(order: OrderRow): SafeOrder {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function withOrderIncludes(query: any) {
   return query
-    .include("commercial", (c: any) => c.select("id", "name", "username"))
-    .include("preparedBy", (c: any) => c.select("id", "name", "username"))
+    .include("commercial", (c: any) => c.select("id", "name", "username", "archivedUsername"))
+    .include("preparedBy", (c: any) => c.select("id", "name", "username", "archivedUsername"))
     .include("items", (i: any) =>
-      i.select("id", "productId", "productName", "quantity", "unitPrice")
+      i.select("id", "productId", "productReference", "productName", "quantity", "unitPrice")
     );
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -197,6 +201,7 @@ export async function createOrder(
       await tx.orm.public.OrderItem.create({
         orderId: order.id,
         productId: product.id,
+        productReference: product.reference,
         productName: product.name,
         quantity: item.quantity,
         unitPrice: product.price,

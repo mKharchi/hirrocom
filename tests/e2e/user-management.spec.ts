@@ -99,6 +99,7 @@ test.describe("superadmin user management CRUD and hybrid archiving", () => {
 
     const product = await db.orm.public.Product.create({
       id: 601,
+      reference: 601,
       name: "Huile Olive 1L",
       price: "950.00",
       isAvailable: true,
@@ -119,6 +120,7 @@ test.describe("superadmin user management CRUD and hybrid archiving", () => {
     await db.orm.public.OrderItem.create({
       orderId: order.id,
       productId: product.id,
+      productReference: product.reference,
       productName: product.name,
       quantity: 1,
       unitPrice: product.price,

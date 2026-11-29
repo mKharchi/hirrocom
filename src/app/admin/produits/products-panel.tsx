@@ -11,7 +11,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [products, setProducts] = useState<SafeProduct[]>(initialProducts);
   const [editingProduct, setEditingProduct] = useState<SafeProduct | null>(null);
 
-  const [id, setId] = useState<string>("");
+  const [reference, setReference] = useState<string>("");
   const [name, setName] = useState<string>("");
   const [price, setPrice] = useState<string>("");
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
@@ -34,7 +34,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
 
   function startEditing(product: SafeProduct) {
     setEditingProduct(product);
-    setId(String(product.id));
+    setReference(String(product.reference));
     setName(product.name);
     setPrice(product.price);
     setIsAvailable(product.isAvailable);
@@ -46,7 +46,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
 
   function cancelEditing() {
     setEditingProduct(null);
-    setId("");
+    setReference("");
     setName("");
     setPrice("");
     setIsAvailable(true);
@@ -97,7 +97,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            id: Number(id),
+            reference: Number(reference),
             name,
             price,
             isAvailable,
@@ -189,7 +189,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     const matchesSearch =
       search === "" ||
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      String(p.id).includes(search);
+      String(p.reference).includes(search);
 
     const matchesAvailability =
       availabilityFilter === "all" ||
@@ -203,23 +203,23 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     <div className="admin-grid">
       {/* Product Form */}
       <section className="card">
-        <h2>{editingProduct ? `Modifier le produit #${editingProduct.id}` : "Ajouter un produit"}</h2>
+        <h2>{editingProduct ? `Modifier le produit #${editingProduct.reference}` : "Ajouter un produit"}</h2>
         <p className="muted">
           {editingProduct
             ? "Mettez à jour les informations du produit."
-            : "Renseignez les détails du nouveau produit avec son identifiant existant."}
+            : "Renseignez les détails du nouveau produit avec sa référence."}
         </p>
 
         <form className="stack product-form" onSubmit={handleSubmit}>
           <label>
-            Identifiant du produit (ID)
+            Référence du produit
             <input
-              name="id"
+              name="reference"
               type="number"
               min="1"
               required
-              value={id}
-              onChange={(e) => setId(e.target.value)}
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
               disabled={!!editingProduct || pending}
               placeholder="ex: 101"
             />
@@ -368,7 +368,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
             <input
               type="search"
-              placeholder="Rechercher (nom ou ID)…"
+              placeholder="Rechercher (nom ou référence)…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ margin: 0, padding: "0.45rem 0.7rem", width: "190px" }}
@@ -400,7 +400,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
               <thead>
                 <tr>
                   <th>Photo</th>
-                  <th>ID</th>
+                  <th>Référence</th>
                   <th>Nom</th>
                   <th>Prix unitaire</th>
                   <th>Statut</th>
@@ -427,7 +427,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                           </div>
                         )}
                       </td>
-                      <td><strong>#{p.id}</strong></td>
+                      <td><strong>#{p.reference}</strong></td>
                       <td>{p.name}</td>
                       <td>{Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA</td>
                       <td>
@@ -490,7 +490,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                         </div>
                       )}
                       <div className="table-card-title-group">
-                        <span className="table-card-id">#{p.id}</span>
+                        <span className="table-card-id">#{p.reference}</span>
                         <h3 className="table-card-title">{p.name}</h3>
                       </div>
                     </div>
@@ -501,8 +501,8 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
 
                   <div className="table-card-grid">
                     <div className="table-card-field">
-                      <span className="table-card-label">Identifiant</span>
-                      <span className="table-card-value">#{p.id}</span>
+                      <span className="table-card-label">Référence</span>
+                      <span className="table-card-value">#{p.reference}</span>
                     </div>
                     <div className="table-card-field">
                       <span className="table-card-label">Prix unitaire</span>
@@ -564,7 +564,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="delete-product-modal-title" style={{ marginBottom: ".65rem" }}>
-              Supprimer #{deletingProduct.id} — {deletingProduct.name} ?
+              Supprimer la référence #{deletingProduct.reference} — {deletingProduct.name} ?
             </h2>
             <p className="muted" style={{ lineHeight: 1.55 }}>
               Les produits qui n&apos;apparaissent dans aucune commande seront supprimés

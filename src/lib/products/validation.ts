@@ -26,7 +26,7 @@ const pictureUrl = z.preprocess((val) => {
 }, z.string().trim().nullable().optional());
 
 export const createProductSchema = z.object({
-  id: z.coerce
+  reference: z.coerce
     .number()
     .int("L'identifiant doit être un entier.")
     .positive("L'identifiant doit être supérieur à 0."),

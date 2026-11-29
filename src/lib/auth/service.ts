@@ -20,13 +20,20 @@ function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function toSafeUser(user: { id: number; username: string; name: string; role: UserRole }): SafeUser {
-  return { id: user.id, username: user.username, name: user.name, role: user.role };
+function toSafeUser(user: {
+  id: number;
+  username: string;
+  archivedUsername?: string | null;
+  name: string;
+  role: UserRole;
+}): SafeUser {
+  return { id: user.id, username: user.archivedUsername ?? user.username, name: user.name, role: user.role };
 }
 
 function toManagedUser(user: {
   id: number;
   username: string;
+  archivedUsername?: string | null;
   name: string;
   role: UserRole;
   isActive: boolean;
@@ -35,7 +42,7 @@ function toManagedUser(user: {
 }): ManagedUser {
   return {
     id: user.id,
-    username: user.username,
+    username: user.archivedUsername ?? user.username,
     name: user.name,
     role: user.role,
     isActive: user.isActive,
@@ -285,6 +292,8 @@ export async function deleteOrArchiveUser(
       await tx.orm.public.User.where({ id: targetId }).update({
         isActive: false,
         archivedAt: new Date(),
+        archivedUsername: existing.username,
+        username: `archived-${targetId}-${randomBytes(8).toString("hex")}`,
       });
       return { ok: true, mode: "archived", id: targetId };
     }

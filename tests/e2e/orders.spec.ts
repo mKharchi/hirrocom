@@ -82,6 +82,7 @@ test.describe("order workflow API and manager order creation", () => {
 
     await db.orm.public.Product.create({
       id: 7001,
+      reference: 7001,
       name: "Café Arabica 250g",
       price: "600.00",
       isAvailable: true,
@@ -89,6 +90,7 @@ test.describe("order workflow API and manager order creation", () => {
     });
     await db.orm.public.Product.create({
       id: 7002,
+      reference: 7002,
       name: "Thé Vert 100g",
       price: "500.00",
       isAvailable: true,
@@ -96,6 +98,7 @@ test.describe("order workflow API and manager order creation", () => {
     });
     await db.orm.public.Product.create({
       id: 7003,
+      reference: 7003,
       name: "SucreRupture 1kg",
       price: "150.00",
       isAvailable: false,

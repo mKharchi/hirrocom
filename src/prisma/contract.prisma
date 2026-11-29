@@ -30,6 +30,7 @@ model User {
   role            UserRole             @default(COMMERCIAL)
   isActive        Boolean              @default(true)
   archivedAt      DateTime?
+  archivedUsername String?
   createdById     Int?
   createdBy       User?                @relation("UserCreator", fields: [createdById], references: [id])
   usersCreated    User[]               @relation("UserCreator")
@@ -65,7 +66,8 @@ model AuthThrottle {
 }
 
 model Product {
-  id          Int         @id
+  id          Int         @id @default(autoincrement())
+  reference   Int
   name        String
   pictureUrl  String?
   price       NumericString(10, 2)
@@ -113,6 +115,7 @@ model OrderItem {
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId   Int
   product     Product  @relation(fields: [productId], references: [id])
+  productReference Int
   productName String
   quantity    Int
   unitPrice   NumericString(10, 2)

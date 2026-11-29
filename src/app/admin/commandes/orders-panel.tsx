@@ -957,7 +957,7 @@ export function AdminOrdersPanel({
                         <td>
                           {item.productName}{" "}
                           <span className="muted" style={{ fontSize: ".8rem" }}>
-                            #{item.productId}
+                            #{item.productReference}
                           </span>
                         </td>
                         <td>{item.quantity}</td>
@@ -1002,7 +1002,7 @@ export function AdminOrdersPanel({
                         <div className="table-card-title-group">
                           <h3 className="table-card-title">{item.productName}</h3>
                           <span className="muted" style={{ fontSize: ".8rem" }}>
-                            Produit #{item.productId}
+                            Produit #{item.productReference}
                           </span>
                         </div>
                       </div>

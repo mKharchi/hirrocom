@@ -379,7 +379,7 @@ export function OrdersPanel({
                       <tr key={item.id}>
                         <td>
                           {item.productName}
-                          <span className="muted" style={{ display: "block", fontSize: "0.75rem" }}>#{item.productId}</span>
+                          <span className="muted" style={{ display: "block", fontSize: "0.75rem" }}>#{item.productReference}</span>
                         </td>
                         <td>{item.quantity}</td>
                         <td>{formatPrice(item.unitPrice)}</td>
@@ -397,7 +397,7 @@ export function OrdersPanel({
                         <div className="table-card-title-group">
                           <h3 className="table-card-title">{item.productName}</h3>
                           <span className="muted" style={{ fontSize: "0.75rem" }}>
-                            Produit #{item.productId}
+                            Produit #{item.productReference}
                           </span>
                         </div>
                       </div>

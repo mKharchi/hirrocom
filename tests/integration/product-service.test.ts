@@ -24,7 +24,7 @@ async function cleanDatabase() {
 describe("product service database operations", () => {
   beforeEach(cleanDatabase);
 
-  it("creates a product and prevents duplicate IDs", async () => {
+  it("creates a product and prevents duplicate references", async () => {
     const admin = await db.orm.public.User.create({
       name: "Admin",
       username: "admin",
@@ -34,7 +34,7 @@ describe("product service database operations", () => {
 
     const created = await createProduct(
       {
-        id: 101,
+        reference: 101,
         name: "Café Arabica",
         price: "600.00",
         isAvailable: true,
@@ -44,7 +44,7 @@ describe("product service database operations", () => {
     );
 
     expect(created).toMatchObject({
-      id: 101,
+      reference: 101,
       name: "Café Arabica",
       price: "600.00",
       isAvailable: true,
@@ -54,7 +54,7 @@ describe("product service database operations", () => {
     // Attempt duplicate
     const duplicate = await createProduct(
       {
-        id: 101,
+        reference: 101,
         name: "Autre Café",
         price: "800.00",
       },
@@ -71,9 +71,9 @@ describe("product service database operations", () => {
       role: "SUPERADMIN",
     });
 
-    await createProduct(
+    const created = await createProduct(
       {
-        id: 202,
+        reference: 202,
         name: "Thé Noir",
         price: "350.00",
         isAvailable: true,
@@ -81,17 +81,20 @@ describe("product service database operations", () => {
       admin.id
     );
 
-    const updated = await updateProduct(202, {
+    expect(created).not.toBeNull();
+    if (!created) throw new Error("Expected product creation to succeed");
+
+    const updated = await updateProduct(created.id, {
       name: "Thé Noir Supérieur",
       price: "400.00",
     });
     expect(updated?.name).toBe("Thé Noir Supérieur");
     expect(updated?.price).toBe("400.00");
 
-    const toggled = await toggleProductAvailability(202);
+    const toggled = await toggleProductAvailability(created.id);
     expect(toggled?.isAvailable).toBe(false);
 
-    const fetched = await getProductById(202);
+    const fetched = await getProductById(created.id);
     expect(fetched?.isAvailable).toBe(false);
   });
 
@@ -103,9 +106,9 @@ describe("product service database operations", () => {
       role: "SUPERADMIN",
     });
 
-    await createProduct({ id: 1, name: "Chocolat Noir", price: "250.00", isAvailable: true }, admin.id);
-    await createProduct({ id: 2, name: "Chocolat Lait", price: "230.00", isAvailable: false }, admin.id);
-    await createProduct({ id: 3, name: "Biscuits Vanille", price: "150.00", isAvailable: true }, admin.id);
+    await createProduct({ reference: 1, name: "Chocolat Noir", price: "250.00", isAvailable: true }, admin.id);
+    await createProduct({ reference: 2, name: "Chocolat Lait", price: "230.00", isAvailable: false }, admin.id);
+    await createProduct({ reference: 3, name: "Biscuits Vanille", price: "150.00", isAvailable: true }, admin.id);
 
     // Filter available only
     const availableOnly = await listProducts({ availableOnly: true });
@@ -116,10 +119,11 @@ describe("product service database operations", () => {
     const searchByName = await listProducts({ search: "chocolat" });
     expect(searchByName.data).toHaveLength(2);
 
-    // Search by exact ID
-    const searchById = await listProducts({ search: "3" });
-    expect(searchById.data).toHaveLength(1);
-    expect(searchById.data[0].name).toBe("Biscuits Vanille");
+    // Search by exact reference
+    const searchByReference = await listProducts({ search: "3" });
+    expect(searchByReference.data).toHaveLength(1);
+    expect(searchByReference.data[0].name).toBe("Biscuits Vanille");
+    expect(searchByReference.data[0].reference).toBe(3);
   });
 
   it("hard-deletes unordered products and soft-archives products used in orders", async () => {
@@ -137,14 +141,21 @@ describe("product service database operations", () => {
       role: "COMMERCIAL",
     });
 
-    await createProduct({ id: 501, name: "Produit Libre", price: "100.00", isAvailable: true }, admin.id);
-    await createProduct({ id: 502, name: "Produit Commandé", price: "250.00", isAvailable: true }, admin.id);
+    const freeProduct = await createProduct(
+      { reference: 501, name: "Produit Libre", price: "100.00", isAvailable: true },
+      admin.id
+    );
+    const orderedProduct = await createProduct(
+      { reference: 502, name: "Produit Commandé", price: "250.00", isAvailable: true },
+      admin.id
+    );
+    if (!freeProduct || !orderedProduct) throw new Error("Expected product creation to succeed");
 
     // Unordered product is hard-deleted and ID can be reused
-    const deletedRes = await deleteOrArchiveProduct(501);
-    expect(deletedRes).toEqual({ ok: true, mode: "deleted", id: 501 });
-    await expect(getProductById(501)).resolves.toBeNull();
-    const recreated = await createProduct({ id: 501, name: "Nouveau 501", price: "120.00" }, admin.id);
+    const deletedRes = await deleteOrArchiveProduct(freeProduct.id);
+    expect(deletedRes).toEqual({ ok: true, mode: "deleted", id: freeProduct.id });
+    await expect(getProductById(freeProduct.id)).resolves.toBeNull();
+    const recreated = await createProduct({ reference: 501, name: "Nouveau 501", price: "120.00" }, admin.id);
     expect(recreated?.name).toBe("Nouveau 501");
 
     // Place an order containing product 502
@@ -154,7 +165,7 @@ describe("product service database operations", () => {
         customerPhone: "0550998877",
         wilaya: "Oran",
         commune: "Oran",
-        items: [{ productId: 502, quantity: 3 }],
+        items: [{ productId: orderedProduct.id, quantity: 3 }],
       },
       commercial.id
     );
@@ -162,22 +173,21 @@ describe("product service database operations", () => {
     if (!orderRes.ok) return;
 
     // Deleting 502 soft-archives it
-    const archivedRes = await deleteOrArchiveProduct(502);
-    expect(archivedRes).toEqual({ ok: true, mode: "archived", id: 502 });
+    const archivedRes = await deleteOrArchiveProduct(orderedProduct.id);
+    expect(archivedRes).toEqual({ ok: true, mode: "archived", id: orderedProduct.id });
 
     // Subsequent delete returns not_found
-    await expect(deleteOrArchiveProduct(502)).resolves.toEqual({ ok: false, reason: "not_found" });
+    await expect(deleteOrArchiveProduct(orderedProduct.id)).resolves.toEqual({ ok: false, reason: "not_found" });
 
-    // Excluded from getters, lists, numeric search, updates, toggles, ID reuse, and new orders
-    await expect(getProductById(502)).resolves.toBeNull();
+    // Excluded from getters, lists, numeric search, updates, toggles, and new orders
+    await expect(getProductById(orderedProduct.id)).resolves.toBeNull();
     const activeList = await listProducts();
-    expect(activeList.data.map((p) => p.id)).toEqual([501]);
+    expect(activeList.data.map((p) => p.reference)).toEqual([501]);
     const numericSearch = await listProducts({ search: "502" });
     expect(numericSearch.data).toHaveLength(0);
 
-    await expect(updateProduct(502, { name: "Modifié" })).resolves.toBeNull();
-    await expect(toggleProductAvailability(502)).resolves.toBeNull();
-    await expect(createProduct({ id: 502, name: "Réutilisé", price: "10.00" }, admin.id)).resolves.toBeNull();
+    await expect(updateProduct(orderedProduct.id, { name: "Modifié" })).resolves.toBeNull();
+    await expect(toggleProductAvailability(orderedProduct.id)).resolves.toBeNull();
 
     const blockedOrder = await createOrder(
       {
@@ -185,20 +195,29 @@ describe("product service database operations", () => {
         customerPhone: "0550112233",
         wilaya: "Alger",
         commune: "Alger",
-        items: [{ productId: 502, quantity: 1 }],
+        items: [{ productId: orderedProduct.id, quantity: 1 }],
       },
       commercial.id
     );
     expect(blockedOrder).toEqual({
       ok: false,
       reason: "unavailable_products",
-      productIds: [502],
+      productIds: [orderedProduct.id],
     });
+
+    // The archived reference is reusable by a new product with a different internal ID.
+    const replacement = await createProduct(
+      { reference: 502, name: "Réutilisé", price: "10.00" },
+      admin.id
+    );
+    expect(replacement?.reference).toBe(502);
+    expect(replacement?.id).not.toBe(orderedProduct.id);
 
     // Historical order snapshot remains intact
     const savedOrder = await getOrderById(orderRes.order.id);
     expect(savedOrder?.items[0]).toMatchObject({
-      productId: 502,
+      productId: orderedProduct.id,
+      productReference: 502,
       productName: "Produit Commandé",
       quantity: 3,
       unitPrice: "250.00",

@@ -51,6 +51,7 @@ async function createProduct(
 ) {
   return db.orm.public.Product.create({
     id,
+    reference: id,
     name,
     price,
     isAvailable,

@@ -144,7 +144,7 @@ export function OrderCatalogue({
               />
 
               <div className="product-card-content manager-catalogue-content">
-                <span className="product-card-id">#{product.id}</span>
+                <span className="product-card-id">#{product.reference}</span>
                 <h3 className="product-card-title manager-catalogue-title">
                   {product.name}
                 </h3>

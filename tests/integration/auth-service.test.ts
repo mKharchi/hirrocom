@@ -202,7 +202,7 @@ describe("authentication database services", () => {
       pm!.id
     );
     const createdProduct = await createProduct(
-      { id: 301, name: "Café", price: "450.00", isAvailable: true },
+      { reference: 301, name: "Café", price: "450.00", isAvailable: true },
       pm!.id
     );
     expect(createdChild).not.toBeNull();
@@ -255,7 +255,7 @@ describe("authentication database services", () => {
       },
       admin.id
     );
-    await createProduct({ id: 401, name: "Thé Vert", price: "300.00", isAvailable: true }, admin.id);
+    await createProduct({ reference: 401, name: "Thé Vert", price: "300.00", isAvailable: true }, admin.id);
 
     const orderResult = await createOrder(
       {

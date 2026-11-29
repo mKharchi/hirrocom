@@ -11,6 +11,7 @@ export type ReductionType = "PERCENTAGE" | "FIXED";
 export type SafeOrderItem = {
   id: number;
   productId: number;
+  productReference: number;
   productName: string;
   quantity: number;
   unitPrice: string;

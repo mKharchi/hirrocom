@@ -9,6 +9,7 @@ import {
 
 function toSafeProduct(product: {
   id: number;
+  reference: number;
   name: string;
   price: string;
   isAvailable: boolean;
@@ -20,6 +21,7 @@ function toSafeProduct(product: {
 }): SafeProduct {
   return {
     id: product.id,
+    reference: product.reference,
     name: product.name,
     price: product.price,
     isAvailable: product.isAvailable,
@@ -36,11 +38,14 @@ export async function createProduct(
   adminId: number
 ): Promise<SafeProduct | null> {
   const parsed = createProductSchema.parse(input);
-  const existing = await db.orm.public.Product.first({ id: parsed.id });
+  const existing = await db.orm.public.Product
+    .where((product) => product.reference.eq(parsed.reference))
+    .where((product) => product.archivedAt.isNull())
+    .first();
   if (existing) return null;
 
   const product = await db.orm.public.Product.create({
-    id: parsed.id,
+    reference: parsed.reference,
     name: parsed.name,
     price: parsed.price,
     isAvailable: parsed.isAvailable,
@@ -145,14 +150,16 @@ export async function listProducts(options: ListProductsOptions = {}) {
     const term = options.search.trim();
     if (term) {
       if (/^\d+$/.test(term)) {
-        const byId = await db.orm.public.Product.first({ id: Number(term) });
+        const byId = await db.orm.public.Product
+          .where((product) => product.reference.eq(Number(term)));
+        const activeByReference = await byId.where((product) => product.archivedAt.isNull()).first();
         if (
-          byId &&
-          byId.archivedAt === null &&
+          activeByReference &&
+          activeByReference.archivedAt === null &&
           (options.availableOnly === undefined ||
-            byId.isAvailable === options.availableOnly)
+            activeByReference.isAvailable === options.availableOnly)
         ) {
-          return { data: [toSafeProduct(byId)], nextCursor: null };
+          return { data: [toSafeProduct(activeByReference)], nextCursor: null };
         }
       }
       query = query.where((p) => p.name.ilike(`%${term}%`));

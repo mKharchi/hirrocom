@@ -83,6 +83,7 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
   itemsSheet.columns = [
     { header: "N° commande", key: "orderId", width: 14 },
     { header: "Produit", key: "productName", width: 32 },
+    { header: "Référence", key: "productReference", width: 14 },
     { header: "Quantité", key: "quantity", width: 12 },
     {
       header: "Prix unitaire (DA)",
@@ -99,13 +100,14 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
   ];
 
   itemsSheet.getRow(1).font = { bold: true };
-  itemsSheet.autoFilter = { from: "A1", to: "E1" };
+  itemsSheet.autoFilter = { from: "A1", to: "F1" };
 
   for (const order of orders) {
     for (const item of order.items) {
       itemsSheet.addRow({
         orderId: order.id,
         productName: item.productName,
+        productReference: item.productReference,
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
         lineTotal: Number(item.unitPrice) * item.quantity,

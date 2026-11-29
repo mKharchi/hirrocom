@@ -1,0 +1,492 @@
+[
+  {
+    "id": "column.public.User.archivedUsername",
+    "label": "Add column \"archivedUsername\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "archivedUsername",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"archivedUsername\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"archivedUsername\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"archivedUsername\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"archivedUsername\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"archivedUsername\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"archivedUsername\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"archivedUsername\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OrderItem.productReference",
+    "label": "Add column \"productReference\" to \"OrderItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"productReference\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"productReference\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ADD COLUMN \"productReference\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"productReference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "verify column \"productReference\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-OrderItem-productReference",
+    "label": "Data transform: backfill-OrderItem-productReference",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-OrderItem-productReference has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-OrderItem-productReference",
+        "sql": "UPDATE \"public\".\"OrderItem\" SET \"productReference\" = \"productId\", \"updatedAt\" = $1 WHERE \"productReference\" IS NULL",
+        "params": [
+          "2026-11-29T15:02:09.692Z"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-OrderItem-productReference resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL LIMIT 1) AS ok",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "OrderItem",
+            "column": "productReference",
+            "reason": "backfillMissedRows"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.OrderItem.productReference",
+    "label": "Set NOT NULL on \"OrderItem\".\"productReference\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"productReference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"productReference\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "OrderItem",
+            "column": "productReference",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"productReference\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ALTER COLUMN \"productReference\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"productReference\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Product.reference",
+    "label": "Add column \"reference\" to \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reference\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reference\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD COLUMN \"reference\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reference\" on \"Product\""
+        }
+      },
+      {
+        "description": "verify column \"reference\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-Product-reference",
+    "label": "Data transform: backfill-Product-reference",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-Product-reference has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-Product-reference",
+        "sql": "UPDATE \"public\".\"Product\" SET \"reference\" = \"id\", \"updatedAt\" = $1 WHERE \"reference\" IS NULL",
+        "params": [
+          "2026-11-29T15:02:09.693Z"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-Product-reference resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL LIMIT 1) AS ok",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "Product",
+            "column": "reference",
+            "reason": "backfillMissedRows"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.Product.reference",
+    "label": "Set NOT NULL on \"Product\".\"reference\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reference\" on \"Product\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"reference\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "Product",
+            "column": "reference",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"reference\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ALTER COLUMN \"reference\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.public.Product_active_reference_unique",
+    "label": "Create active product reference unique index",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Product_active_reference_unique",
+        "table": "Product"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create active product reference unique index",
+        "sql": "CREATE UNIQUE INDEX \"Product_active_reference_unique\" ON \"public\".\"Product\" (\"reference\") WHERE \"archivedAt\" IS NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify active product reference unique index exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'Product' AND indexname = 'Product_active_reference_unique')"
+      }
+    ]
+  },
+  {
+    "id": "setDefault.Product.id",
+    "label": "Set default on \"Product\".\"id\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "id",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"id\" on \"Product\""
+        }
+      },
+      {
+        "description": "ensure column \"id\" owns a sequence or no relation is named \"public\".\"Product_id_seq\" (rename that relation, or write this migration with migration new)",
+        "sql": "SELECT ((pg_get_serial_sequence($1, $2)::regclass) IS NOT NULL OR (to_regclass($3)) IS NULL) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "\"public\".\"Product_id_seq\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create sequence \"Product_id_seq\" owned by \"id\" unless the column owns one",
+        "sql": "DO $prisma$ BEGIN IF pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass IS NULL THEN CREATE SEQUENCE \"public\".\"Product_id_seq\" AS integer; ALTER SEQUENCE \"public\".\"Product_id_seq\" OWNED BY \"public\".\"Product\".\"id\"; END IF; END $prisma$"
+      },
+      {
+        "description": "change the sequence column \"id\" owns to integer",
+        "sql": "DO $prisma$ BEGIN EXECUTE format('ALTER SEQUENCE %s AS integer', pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass); END $prisma$"
+      },
+      {
+        "description": "set default on \"id\" to the sequence it owns",
+        "sql": "DO $prisma$ BEGIN EXECUTE format('ALTER TABLE %s ALTER COLUMN %I SET DEFAULT nextval(%L::regclass)', '\"public\".\"Product\"', 'id', pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass::text); END $prisma$"
+      },
+      {
+        "description": "start the sequence column \"id\" owns past the largest \"id\"",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass, GREATEST(COALESCE(MAX(\"id\"), 0), 0) + 1, false) FROM \"public\".\"Product\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"id\" takes its default from an attached sequence",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attrdef\" AS \"d\" INNER JOIN \"pg_attribute\" AS \"a\" ON (\"a\".\"attrelid\" = \"d\".\"adrelid\" AND \"a\".\"attnum\" = \"d\".\"adnum\") INNER JOIN \"pg_depend\" AS \"dep\" ON \"dep\".\"objid\" = \"d\".\"oid\" WHERE (\"d\".\"adrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"dep\".\"classid\" = 'pg_attrdef'::regclass AND \"dep\".\"refclassid\" = 'pg_class'::regclass AND \"dep\".\"refobjid\" = pg_get_serial_sequence($3, $4)::regclass)) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "\"public\".\"Product\"",
+          "id"
+        ]
+      },
+      {
+        "description": "verify column \"id\" owns a sequence of type integer",
+        "sql": "SELECT ((pg_get_serial_sequence($1, $2)::regclass) IS NOT NULL AND EXISTS (SELECT 1 AS \"one\" FROM \"pg_sequence\" AS \"s\" WHERE (\"s\".\"seqrelid\" = pg_get_serial_sequence($1, $2)::regclass AND \"s\".\"seqtypid\" = to_regtype($3)))) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "integer"
+        ]
+      }
+    ]
+  }
+]

@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { createProductSchema, updateProductSchema } from "@/lib/products/validation";
 
 describe("product validation schemas", () => {
-  it("accepts a valid product creation input with integer ID and price", () => {
+  it("accepts a valid product creation input with integer reference and price", () => {
     const input = {
-      id: 101,
+      reference: 101,
       name: "Café Arabica 250g",
       price: "650.00",
       isAvailable: true,
       pictureUrl: "https://example.com/cafe.jpg",
     };
     const parsed = createProductSchema.parse(input);
-    expect(parsed.id).toBe(101);
+    expect(parsed.reference).toBe(101);
     expect(parsed.name).toBe("Café Arabica 250g");
     expect(parsed.price).toBe("650.00");
     expect(parsed.isAvailable).toBe(true);
@@ -20,12 +20,12 @@ describe("product validation schemas", () => {
 
   it("coerces numeric prices and formats empty pictureUrl to null", () => {
     const parsed = createProductSchema.parse({
-      id: "42",
+      reference: "42",
       name: " Thé Vert ",
       price: 450,
       pictureUrl: "",
     });
-    expect(parsed.id).toBe(42);
+    expect(parsed.reference).toBe(42);
     expect(parsed.name).toBe("Thé Vert");
     expect(parsed.price).toBe("450.00");
     expect(parsed.pictureUrl).toBeNull();
@@ -35,7 +35,7 @@ describe("product validation schemas", () => {
   it("rejects non-positive, non-integer IDs and short names", () => {
     expect(() =>
       createProductSchema.parse({
-        id: -5,
+        reference: -5,
         name: "Test",
         price: "100.00",
       })
@@ -43,7 +43,7 @@ describe("product validation schemas", () => {
 
     expect(() =>
       createProductSchema.parse({
-        id: 1.5,
+        reference: 1.5,
         name: "Test",
         price: "100.00",
       })
@@ -51,7 +51,7 @@ describe("product validation schemas", () => {
 
     expect(() =>
       createProductSchema.parse({
-        id: 10,
+        reference: 10,
         name: "A",
         price: "100.00",
       })
@@ -61,7 +61,7 @@ describe("product validation schemas", () => {
   it("rejects invalid prices (zero, negative, or invalid format)", () => {
     expect(() =>
       createProductSchema.parse({
-        id: 1,
+        reference: 1,
         name: "Produit A",
         price: "0",
       })
@@ -69,7 +69,7 @@ describe("product validation schemas", () => {
 
     expect(() =>
       createProductSchema.parse({
-        id: 1,
+        reference: 1,
         name: "Produit B",
         price: "-50.00",
       })
@@ -77,7 +77,7 @@ describe("product validation schemas", () => {
 
     expect(() =>
       createProductSchema.parse({
-        id: 1,
+        reference: 1,
         name: "Produit C",
         price: "invalid",
       })

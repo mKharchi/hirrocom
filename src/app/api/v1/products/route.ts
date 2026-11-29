@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const product = await createProduct(input, productManager.id);
 
     if (!product) {
-      return apiError(409, "Un produit avec cet identifiant existe déjà.");
+      return apiError(409, "Un produit actif avec cette référence existe déjà.");
     }
 
     return NextResponse.json({ data: product }, { status: 201 });

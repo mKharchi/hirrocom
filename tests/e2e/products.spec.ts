@@ -147,6 +147,7 @@ test.describe("product update, hybrid delete, archive, and RBAC", () => {
 
     await db.orm.public.Product.create({
       id: 701,
+      reference: 701,
       name: "Produit Modifiable",
       price: "400.00",
       isAvailable: true,
@@ -154,6 +155,7 @@ test.describe("product update, hybrid delete, archive, and RBAC", () => {
     });
     await db.orm.public.Product.create({
       id: 702,
+      reference: 702,
       name: "Produit Historique",
       price: "890.00",
       isAvailable: true,
@@ -174,6 +176,7 @@ test.describe("product update, hybrid delete, archive, and RBAC", () => {
       await db.orm.public.OrderItem.create({
         orderId: order.id,
         productId: 702,
+        productReference: 702,
         productName: "Produit Historique",
         quantity: 2,
         unitPrice: "890.00",

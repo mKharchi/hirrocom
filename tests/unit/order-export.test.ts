@@ -24,6 +24,7 @@ function makeOrder(overrides: Partial<SafeOrder> = {}): SafeOrder {
       {
         id: 1,
         productId: 10,
+        productReference: 10,
         productName: "Café Arabica 250g",
         quantity: 2,
         unitPrice: "600.00",
@@ -31,6 +32,7 @@ function makeOrder(overrides: Partial<SafeOrder> = {}): SafeOrder {
       {
         id: 2,
         productId: 11,
+        productReference: 11,
         productName: "Thé Vert 100g",
         quantity: 1,
         unitPrice: "550.00",
