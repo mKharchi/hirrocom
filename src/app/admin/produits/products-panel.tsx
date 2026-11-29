@@ -14,6 +14,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [reference, setReference] = useState<string>("");
   const [name, setName] = useState<string>("");
   const [price, setPrice] = useState<string>("");
+  const [stockQuantity, setStockQuantity] = useState<string>("0");
   const [isAvailable, setIsAvailable] = useState<boolean>(true);
   const [pictureUrl, setPictureUrl] = useState<string>("");
   // const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -37,6 +38,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     setReference(String(product.reference));
     setName(product.name);
     setPrice(product.price);
+    setStockQuantity(String(product.stockQuantity));
     setIsAvailable(product.isAvailable);
     setPictureUrl(product.pictureUrl || "");
   //  setSelectedFile(null);
@@ -49,6 +51,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
     setReference("");
     setName("");
     setPrice("");
+    setStockQuantity("0");
     setIsAvailable(true);
     setPictureUrl("");
  //   setSelectedFile(null);
@@ -75,6 +78,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           body: JSON.stringify({
             name,
             price,
+            stockQuantity: Number(stockQuantity),
             isAvailable,
             pictureUrl: finalPictureUrl,
           }),
@@ -100,6 +104,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             reference: Number(reference),
             name,
             price,
+            stockQuantity: Number(stockQuantity),
             isAvailable,
             pictureUrl: finalPictureUrl,
           }),
@@ -251,6 +256,11 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             />
           </label>
 
+          <label>
+            Quantité en stock
+            <input name="stockQuantity" type="number" min="0" step="1" required value={stockQuantity} onChange={(e) => setStockQuantity(e.target.value)} disabled={pending} />
+          </label>
+
           <div>
             <p className="muted" style={{ marginBottom: "0.5rem" }}>
               Photo du produit
@@ -303,7 +313,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                 setPictureUrl(e.target.value);
                 if (!selectedFile) setPreviewUrl(e.target.value);
               }}
-              disabled={pending}
+              disabled={pending || Number(stockQuantity) === 0}
               placeholder="https://... ou /uploads/..."
             />
             </label>
@@ -403,6 +413,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                   <th>Référence</th>
                   <th>Nom</th>
                   <th>Prix unitaire</th>
+                  <th>Stock</th>
                   <th>Statut</th>
                   <th>Actions</th>
                 </tr>
@@ -410,7 +421,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
               <tbody>
                 {filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
+                    <td colSpan={7} style={{ textAlign: "center", color: "var(--muted)", padding: "2rem" }}>
                       Aucun produit trouvé.
                     </td>
                   </tr>
@@ -430,6 +441,7 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                       <td><strong>#{p.reference}</strong></td>
                       <td>{p.name}</td>
                       <td>{Number(p.price).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} DA</td>
+                      <td>{p.stockQuantity}</td>
                       <td>
                         <span className={p.isAvailable ? "badge badge-success" : "badge badge-muted"}>
                           {p.isAvailable ? "Disponible" : "Indisponible"}
@@ -500,6 +512,10 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
                   </div>
 
                   <div className="table-card-grid">
+                    <div className="table-card-field">
+                      <span className="table-card-label">Stock</span>
+                      <span className="table-card-value">{p.stockQuantity}</span>
+                    </div>
                     <div className="table-card-field">
                       <span className="table-card-label">Référence</span>
                       <span className="table-card-value">#{p.reference}</span>

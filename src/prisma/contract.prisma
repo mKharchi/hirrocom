@@ -72,6 +72,7 @@ model Product {
   pictureUrl  String?
   price       NumericString(10, 2)
   isAvailable Boolean     @default(true)
+  stockQuantity Int       @default(0)
   archivedAt  DateTime?
   createdById Int?
   createdBy   User?       @relation("ProductCreator", fields: [createdById], references: [id])
@@ -79,7 +80,7 @@ model Product {
   createdAt   DateTime    @default(now()) @onCreate(now())
   updatedAt   temporal.UpdatedAt
 
-  @@index([isAvailable, archivedAt])
+  @@index([isAvailable, stockQuantity, archivedAt])
 }
 
 model Order {

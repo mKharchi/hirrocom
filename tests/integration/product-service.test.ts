@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createProduct,
+  createProduct as createProductService,
   deleteOrArchiveProduct,
   getProductById,
   listProducts,
@@ -10,6 +10,14 @@ import {
 import { createOrder, getOrderById } from "@/lib/orders/service";
 import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/prisma/db";
+
+type ProductFixtureInput = Omit<Parameters<typeof createProductService>[0], "stockQuantity"> & {
+  stockQuantity?: number;
+};
+
+function createProduct(input: ProductFixtureInput, adminId: number) {
+  return createProductService({ ...input, stockQuantity: input.stockQuantity ?? 100 }, adminId);
+}
 
 async function cleanDatabase() {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();

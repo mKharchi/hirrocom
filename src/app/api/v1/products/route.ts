@@ -8,17 +8,18 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentUser();
+    const user = await requireCurrentUser();
 
     const url = new URL(request.url);
     const search = url.searchParams.get("search") || undefined;
     const availableParam = url.searchParams.get("available");
-    const availableOnly =
+    const requestedAvailableOnly =
       availableParam === "true"
         ? true
         : availableParam === "false"
         ? false
         : undefined;
+    const availableOnly = user.role === "COMMERCIAL" ? true : requestedAvailableOnly;
 
     const limitParam = Number(url.searchParams.get("limit") || "25");
     const limit = Number.isInteger(limitParam) && limitParam > 0 ? limitParam : 25;

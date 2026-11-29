@@ -13,10 +13,18 @@ import {
 import { hashPassword } from "@/lib/auth/password";
 import { clearFailedLogins, getLoginLock, recordFailedLogin } from "@/lib/auth/throttle";
 import { createOrder, claimOrder, resolveOrderCommercialId } from "@/lib/orders/service";
-import { createProduct } from "@/lib/products/service";
+import { createProduct as createProductService } from "@/lib/products/service";
 import { db } from "@/prisma/db";
 
 const SOLID_PASSWORD = "un-mot-de-passe-solide";
+
+type ProductFixtureInput = Omit<Parameters<typeof createProductService>[0], "stockQuantity"> & {
+  stockQuantity?: number;
+};
+
+function createProduct(input: ProductFixtureInput, adminId: number) {
+  return createProductService({ ...input, stockQuantity: input.stockQuantity ?? 100 }, adminId);
+}
 
 async function cleanDatabase() {
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();

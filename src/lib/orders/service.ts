@@ -146,7 +146,7 @@ export async function createOrder(
     const productsById = new Map(products.map((p) => [p.id, p]));
     const unavailable = parsed.items.filter((item) => {
       const product = productsById.get(item.productId);
-      return !product || product.archivedAt !== null || !product.isAvailable;
+      return !product || product.archivedAt !== null || !product.isAvailable || product.stockQuantity < item.quantity;
     });
 
     if (unavailable.length > 0) {
@@ -182,6 +182,24 @@ export async function createOrder(
 
     reductionAmount = Math.min(subtotal, Math.max(0, reductionAmount));
     const totalAmount = Math.max(0, subtotal - reductionAmount);
+
+    // Conditional decrements make concurrent order creation fail safely instead of overselling.
+    for (const item of parsed.items) {
+      const result = await tx.execute(
+        tx.raw.sql`
+          UPDATE "public"."Product"
+          SET "stockQuantity" = "stockQuantity" - ${item.quantity},
+              "isAvailable" = CASE WHEN "stockQuantity" - ${item.quantity} = 0 THEN false ELSE "isAvailable" END
+          WHERE "id" = ${item.productId}
+            AND "archivedAt" IS NULL
+            AND "isAvailable" = true
+            AND "stockQuantity" >= ${item.quantity}
+        `.affectedCount().build()
+      );
+      if (result.affectedRows !== 1) {
+        return { ok: false as const, reason: "unavailable_products" as const, productIds: [item.productId] };
+      }
+    }
 
     const order = await tx.orm.public.Order.create({
       commercialId,
@@ -389,30 +407,32 @@ export async function cancelOrder(
   orderId: number,
   actor: Actor
 ): Promise<TransitionResult> {
-  const existing = await db.orm.public.Order.first({ id: orderId });
-  if (!existing) return { ok: false, reason: "not_found" };
-
-  const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
-
-  if (!isManager) {
-    // Commercial: only their own CONFIRMED order
-    if (actor.role !== "COMMERCIAL") return { ok: false, reason: "forbidden" };
-    if (existing.commercialId !== actor.id) return { ok: false, reason: "forbidden" };
-    if (existing.status !== "CONFIRMED") return { ok: false, reason: "forbidden" };
-  } else {
-    const cancellableStatuses: SafeOrder["status"][] = ["CONFIRMED", "PREPARING", "READY"];
-    if (!cancellableStatuses.includes(existing.status)) {
-      return { ok: false, reason: "conflict" };
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
+    if (!isManager) {
+      if (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id || existing.status !== "CONFIRMED") {
+        return { ok: false as const, reason: "forbidden" as const };
+      }
+    } else if (!(["CONFIRMED", "PREPARING", "READY"] as SafeOrder["status"][]).includes(existing.status)) {
+      return { ok: false as const, reason: "conflict" as const };
     }
-  }
-
-  const count = await db.orm.public.Order.where({ id: orderId })
-    .where((o) => o.status.eq(existing.status))
-    .updateAndCount({ status: "CANCELLED" });
-
-  if (count === 0) return { ok: false, reason: "conflict" };
-  await recordHistory(orderId, actor.id, existing.status, "CANCELLED");
-  return { ok: true, order: await reloadOrder(orderId) };
+    const count = await tx.orm.public.Order.where({ id: orderId }).where((o) => o.status.eq(existing.status)).updateAndCount({ status: "CANCELLED" });
+    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+    const items = await tx.orm.public.OrderItem.where({ orderId }).all();
+    for (const item of items) {
+      await tx.execute(tx.raw.sql`
+        UPDATE "public"."Product"
+        SET "stockQuantity" = "stockQuantity" + ${item.quantity},
+            "isAvailable" = CASE WHEN "stockQuantity" = 0 THEN true ELSE "isAvailable" END
+        WHERE "id" = ${item.productId} AND "archivedAt" IS NULL
+      `.affectedCount().build());
+    }
+    await tx.orm.public.OrderStatusHistory.create({ orderId, actorId: actor.id, previousStatus: existing.status, nextStatus: "CANCELLED" });
+    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
+    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+  });
 }
 
 export async function shipOrder(orderId: number, actorId?: number): Promise<TransitionResult> {

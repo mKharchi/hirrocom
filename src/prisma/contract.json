@@ -785,6 +785,13 @@
                   "kind": "scalar"
                 }
               },
+              "stockQuantity": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -857,6 +864,9 @@
                 },
                 "reference": {
                   "column": "reference"
+                },
+                "stockQuantity": {
+                  "column": "stockQuantity"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -1858,6 +1868,15 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "stockQuantity": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -1900,10 +1919,11 @@
                 {
                   "columns": [
                     "isAvailable",
+                    "stockQuantity",
                     "archivedAt"
                   ],
-                  "name": "Product_isAvailable_archivedAt_idx_e59147c5",
-                  "prefix": "Product_isAvailable_archivedAt_idx",
+                  "name": "Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd",
+                  "prefix": "Product_isAvailable_stockQuantity_archivedAt_idx",
                   "unique": false
                 }
               ],
@@ -2206,7 +2226,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6d7363be0d401c5afa4e506c744f05fbbc19a9ef23c0dd21fc955994e4aa9b56"
+    "storageHash": "e363bc3080e77cf1619475d9eef41d00f4c4420f90ec9c9a44673beaae3a99b5"
   },
   "execution": {
     "executionHash": "f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44",

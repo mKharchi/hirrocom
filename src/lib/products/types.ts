@@ -4,6 +4,7 @@ export type SafeProduct = {
   name: string;
   price: string;
   isAvailable: boolean;
+  stockQuantity: number;
   pictureUrl: string | null;
   archivedAt: Date | null;
   createdById: number | null;

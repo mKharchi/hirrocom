@@ -28,7 +28,7 @@ export function OrderCatalogue({
   disabled = false,
 }: OrderCatalogueProps) {
   const [failedImages, setFailedImages] = useState<Set<number>>(() => new Set());
-  const selectableProducts = products.filter((product) => product.isAvailable);
+  const selectableProducts = products.filter((product) => product.isAvailable && product.stockQuantity > 0);
 
   function markImageFailed(productId: number) {
     setFailedImages((prev) => {
@@ -139,7 +139,7 @@ export function OrderCatalogue({
 
               <AddToCartButton
                 productName={product.name}
-                disabled={disabled || !product.isAvailable}
+                disabled={disabled || !product.isAvailable || product.stockQuantity <= (line?.quantity ?? 0)}
                 onClick={() => onAdd(product.id)}
               />
 
@@ -153,6 +153,8 @@ export function OrderCatalogue({
                 </p>
                 <div className="manager-catalogue-badges">
                   <span className="badge badge-success">Disponible</span>
+                  <span className="badge badge-muted">Stock : {product.stockQuantity}</span>
+                  <span className="badge badge-muted">Maximum : {Math.max(0, product.stockQuantity - (line?.quantity ?? 0))}</span>
                   {line ? (
                     <span className="badge badge-info">
                       ×{line.quantity} panier

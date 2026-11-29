@@ -10,7 +10,7 @@ export default async function CommercialPage() {
   if (!user) redirect("/connexion");
   if (!canCreateOrder(user) || user.role !== "COMMERCIAL") redirect(homePathFor(user.role));
 
-  const products = await listProducts({ limit: 100 });
+  const products = await listProducts({ limit: 100, availableOnly: true });
 
   return (
     <div className="app-shell commercial-app-shell">

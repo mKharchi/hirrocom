@@ -55,6 +55,7 @@ async function createProduct(
     name,
     price,
     isAvailable,
+    stockQuantity: 100,
     createdById,
   });
 }
@@ -105,6 +106,30 @@ beforeAll(async () => {
 beforeEach(cleanDatabase);
 
 describe("order creation snapshots and totals", () => {
+  it("reserves the full ordered quantity and disables a product when stock reaches zero", async () => {
+    const commercial = await createUser("COMMERCIAL", "stock-commercial", "Nora");
+    const product = await db.orm.public.Product.create({
+      reference: 7001,
+      name: "Produit stocké",
+      price: "100.00",
+      isAvailable: true,
+      stockQuantity: 5,
+    });
+
+    const order = await placeOrder(commercial.id, [{ productId: product.id, quantity: 3 }]);
+    expect(order.items[0]?.quantity).toBe(3);
+    expect(await db.orm.public.Product.first({ id: product.id })).toMatchObject({
+      stockQuantity: 2,
+      isAvailable: true,
+    });
+
+    await placeOrder(commercial.id, [{ productId: product.id, quantity: 2 }]);
+    expect(await db.orm.public.Product.first({ id: product.id })).toMatchObject({
+      stockQuantity: 0,
+      isAvailable: false,
+    });
+  });
+
   it("snapshots product name and unit price and computes the total server-side", async () => {
     const admin = await createUser("SUPERADMIN", "admin", "Administrateur");
     const commercial = await createUser("COMMERCIAL", "commercial", "Yasmine Kaci");

@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'6d7363be0d401c5afa4e506c744f05fbbc19a9ef23c0dd21fc955994e4aa9b56'>;
+  StorageHashBase<'e363bc3080e77cf1619475d9eef41d00f4c4420f90ec9c9a44673beaae3a99b5'>;
 export type ExecutionHash =
   ExecutionHashBase<'f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44'>;
 export type ProfileHash =
@@ -448,6 +448,7 @@ export namespace Models {
     pictureUrl: FieldOutputTypes['public']['Product']['pictureUrl'];
     price: FieldOutputTypes['public']['Product']['price'];
     reference: FieldOutputTypes['public']['Product']['reference'];
+    stockQuantity: FieldOutputTypes['public']['Product']['stockQuantity'];
     updatedAt: FieldOutputTypes['public']['Product']['updatedAt'];
     createdBy: public_User | null;
     orderItems: public_OrderItem[];
@@ -1010,6 +1011,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly stockQuantity: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -1028,9 +1039,9 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'Product_isAvailable_archivedAt_idx_e59147c5';
-                  readonly prefix: 'Product_isAvailable_archivedAt_idx';
-                  readonly columns: readonly ['isAvailable', 'archivedAt'];
+                  readonly name: 'Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd';
+                  readonly prefix: 'Product_isAvailable_stockQuantity_archivedAt_idx';
+                  readonly columns: readonly ['isAvailable', 'stockQuantity', 'archivedAt'];
                   readonly unique: false;
                 },
               ];
@@ -1719,6 +1730,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly stockQuantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1763,6 +1778,7 @@ type ContractBase = Omit<
                 readonly pictureUrl: { readonly column: 'pictureUrl' };
                 readonly price: { readonly column: 'price' };
                 readonly reference: { readonly column: 'reference' };
+                readonly stockQuantity: { readonly column: 'stockQuantity' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

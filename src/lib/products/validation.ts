@@ -25,6 +25,11 @@ const pictureUrl = z.preprocess((val) => {
   return val;
 }, z.string().trim().nullable().optional());
 
+const stockQuantity = z.coerce
+  .number()
+  .int("Le stock doit être un nombre entier.")
+  .nonnegative("Le stock ne peut pas être négatif.");
+
 export const createProductSchema = z.object({
   reference: z.coerce
     .number()
@@ -36,6 +41,7 @@ export const createProductSchema = z.object({
     .min(2, "Le nom doit comporter au moins 2 caractères.")
     .max(200, "Le nom est trop long."),
   price,
+  stockQuantity: stockQuantity.optional().default(0),
   isAvailable: isAvailable.optional().default(true),
   pictureUrl,
 });
@@ -48,8 +54,12 @@ export const updateProductSchema = z.object({
     .max(200, "Le nom est trop long.")
     .optional(),
   price: price.optional(),
+  stockQuantity: stockQuantity.optional(),
   isAvailable: z.boolean().optional(),
   pictureUrl: pictureUrl.optional(),
+}).refine((value) => value.stockQuantity !== 0 || value.isAvailable !== true, {
+  message: "Un produit sans stock ne peut pas être disponible à la vente.",
+  path: ["isAvailable"],
 });
 
 export type CreateProductInput = z.input<typeof createProductSchema>;

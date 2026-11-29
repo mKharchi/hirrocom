@@ -122,7 +122,7 @@ export function OrderCart({
                     <input
                       type="number"
                       min={1}
-                      max={MAX_CART_QUANTITY}
+                      max={Math.min(MAX_CART_QUANTITY, product?.stockQuantity ?? MAX_CART_QUANTITY)}
                       value={line.quantity}
                       disabled={disabled}
                       onChange={(e) =>
@@ -130,10 +130,13 @@ export function OrderCart({
                       }
                       aria-label={`Quantité de ${name}`}
                     />
+                    <span className="muted" style={{ fontSize: ".75rem" }}>
+                      Max. {product?.stockQuantity ?? 0}
+                    </span>
                     <button
                       type="button"
                       className="button-secondary"
-                      disabled={disabled || line.quantity >= MAX_CART_QUANTITY}
+                      disabled={disabled || line.quantity >= Math.min(MAX_CART_QUANTITY, product?.stockQuantity ?? MAX_CART_QUANTITY)}
                       onClick={() => onIncrement(line.productId)}
                       aria-label={`Augmenter la quantité de ${name}`}
                     >

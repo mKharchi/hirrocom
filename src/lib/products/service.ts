@@ -13,6 +13,7 @@ function toSafeProduct(product: {
   name: string;
   price: string;
   isAvailable: boolean;
+  stockQuantity: number;
   pictureUrl: string | null;
   archivedAt: Date | null;
   createdById: number | null;
@@ -25,6 +26,7 @@ function toSafeProduct(product: {
     name: product.name,
     price: product.price,
     isAvailable: product.isAvailable,
+    stockQuantity: product.stockQuantity,
     pictureUrl: product.pictureUrl,
     archivedAt: product.archivedAt,
     createdById: product.createdById,
@@ -48,7 +50,8 @@ export async function createProduct(
     reference: parsed.reference,
     name: parsed.name,
     price: parsed.price,
-    isAvailable: parsed.isAvailable,
+    isAvailable: parsed.stockQuantity > 0 ? parsed.isAvailable : false,
+    stockQuantity: parsed.stockQuantity,
     pictureUrl: parsed.pictureUrl ?? null,
     createdById: adminId,
   });
@@ -68,13 +71,20 @@ export async function updateProduct(
     name: string;
     price: string;
     isAvailable: boolean;
+    stockQuantity: number;
     pictureUrl: string | null;
   }> = {};
 
   if (parsed.name !== undefined) updates.name = parsed.name;
   if (parsed.price !== undefined) updates.price = parsed.price;
   if (parsed.isAvailable !== undefined) updates.isAvailable = parsed.isAvailable;
+  if (parsed.stockQuantity !== undefined) updates.stockQuantity = parsed.stockQuantity;
   if (parsed.pictureUrl !== undefined) updates.pictureUrl = parsed.pictureUrl;
+
+  const nextStock = parsed.stockQuantity ?? existing.stockQuantity;
+  if (nextStock === 0) {
+    updates.isAvailable = false;
+  }
 
   await db.orm.public.Product.where({ id }).update(updates);
   const updated = await db.orm.public.Product.first({ id });
@@ -87,6 +97,7 @@ export async function toggleProductAvailability(
   const existing = await db.orm.public.Product.first({ id });
   if (!existing || existing.archivedAt !== null) return null;
 
+  if (!existing.isAvailable && existing.stockQuantity === 0) return null;
   const newStatus = !existing.isAvailable;
   await db.orm.public.Product.where({ id }).update({ isAvailable: newStatus });
   const updated = await db.orm.public.Product.first({ id });
@@ -140,6 +151,7 @@ export async function listProducts(options: ListProductsOptions = {}) {
 
   if (options.availableOnly !== undefined) {
     query = query.where((p) => p.isAvailable.eq(options.availableOnly!));
+    if (options.availableOnly) query = query.where((p) => p.stockQuantity.gt(0));
   }
 
   if (options.cursor) {

@@ -1311,15 +1311,20 @@ function ManagerOrderCreateForm({
 
   function handleAddProduct(productId: number) {
     const product = productsById.get(productId);
-    if (product) {
-      setCartSnapshots((prev) => ({ ...prev, [productId]: product }));
-    }
+    if (!product || product.stockQuantity <= 0) return;
+    const existing = cart.find((line) => line.productId === productId);
+    if (existing && existing.quantity >= product.stockQuantity) return;
+    setCartSnapshots((prev) => ({ ...prev, [productId]: product }));
     setCart((prev) => addToCart(prev, productId, 1));
     setError("");
   }
 
   function handleIncrement(productId: number) {
-    setCart((prev) => incrementCartLine(prev, productId));
+    const maximum = productsById.get(productId)?.stockQuantity ?? 1;
+    setCart((prev) => {
+      const line = prev.find((item) => item.productId === productId);
+      return line && line.quantity >= maximum ? prev : incrementCartLine(prev, productId);
+    });
     setError("");
   }
 
@@ -1329,7 +1334,8 @@ function ManagerOrderCreateForm({
   }
 
   function handleSetQuantity(productId: number, quantity: number) {
-    setCart((prev) => setCartLineQuantity(prev, productId, quantity));
+    const maximum = productsById.get(productId)?.stockQuantity ?? 1;
+    setCart((prev) => setCartLineQuantity(prev, productId, Math.min(quantity, maximum)));
     setError("");
   }
 

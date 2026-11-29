@@ -49,9 +49,9 @@ const EMPTY_CUSTOMER: CustomerForm = {
   commune: "",
 };
 
-function clampQuantity(value: number): number {
+function clampQuantity(value: number, maximum = 999): number {
   if (!Number.isFinite(value)) return 1;
-  return Math.min(999, Math.max(1, Math.trunc(value)));
+  return Math.min(maximum, Math.max(1, Math.trunc(value)));
 }
 
 function firstErrorMessage(details: unknown): string | null {
@@ -192,18 +192,25 @@ export function CommercialCatalog({
     return drafts[productId] ?? 1;
   }
 
+  function remainingStock(productId: number): number {
+    const stock = productsById.get(productId)?.stockQuantity ?? 0;
+    const inCart = cart.find((line) => line.productId === productId)?.quantity ?? 0;
+    return Math.max(0, stock - inCart);
+  }
+
   function updateDraft(productId: number, value: number) {
-    setDrafts((prev) => ({ ...prev, [productId]: clampQuantity(value) }));
+    setDrafts((prev) => ({ ...prev, [productId]: clampQuantity(value, Math.max(1, remainingStock(productId))) }));
   }
 
   function addToCart(productId: number) {
-    const quantity = draftFor(productId);
+    const maximum = productsById.get(productId)?.stockQuantity ?? 1;
+    const quantity = clampQuantity(draftFor(productId), Math.max(1, remainingStock(productId)));
     setCart((prev) => {
       const existing = prev.find((line) => line.productId === productId);
       if (existing) {
         return prev.map((line) =>
           line.productId === productId
-            ? { ...line, quantity: clampQuantity(line.quantity + quantity) }
+            ? { ...line, quantity: clampQuantity(line.quantity + quantity, maximum) }
             : line
         );
       }
@@ -217,7 +224,7 @@ export function CommercialCatalog({
     setCart((prev) =>
       prev.map((line) =>
         line.productId === productId
-          ? { ...line, quantity: clampQuantity(quantity) }
+          ? { ...line, quantity: clampQuantity(quantity, productsById.get(productId)?.stockQuantity ?? 1) }
           : line
       )
     );
@@ -418,6 +425,7 @@ export function CommercialCatalog({
                       })}{" "}
                       DA
                     </p>
+                    <p className="muted" style={{ margin: 0, fontSize: ".82rem" }}>Stock : {product.stockQuantity}</p>
                     <div style={{ marginTop: "0.5rem" }}>
                       <span
                         className={
@@ -447,7 +455,7 @@ export function CommercialCatalog({
                           <input
                             type="number"
                             min={1}
-                            max={999}
+                            max={Math.max(1, remainingStock(product.id))}
                             value={draftFor(product.id)}
                             onChange={(e) =>
                               updateDraft(product.id, Number(e.target.value))
@@ -460,6 +468,7 @@ export function CommercialCatalog({
                             onClick={() =>
                               updateDraft(product.id, draftFor(product.id) + 1)
                             }
+                            disabled={remainingStock(product.id) <= 0 || draftFor(product.id) >= remainingStock(product.id)}
                             aria-label={`Augmenter la quantité de ${product.name}`}
                           >
                             +
@@ -469,9 +478,13 @@ export function CommercialCatalog({
                           type="button"
                           className="button-small"
                           onClick={() => addToCart(product.id)}
+                          disabled={remainingStock(product.id) <= 0}
                         >
                           Ajouter au panier
                         </button>
+                        <span className="muted" style={{ fontSize: ".78rem" }}>
+                          Maximum restant : {remainingStock(product.id)}
+                        </span>
                       </div>
                     ) : null}
                   </div>
@@ -520,7 +533,7 @@ export function CommercialCatalog({
                         <input
                           type="number"
                           min={1}
-                          max={999}
+                          max={product.stockQuantity}
                           value={quantity}
                           onChange={(e) =>
                             setCartQuantity(product.id, Number(e.target.value))
@@ -533,6 +546,7 @@ export function CommercialCatalog({
                           onClick={() =>
                             setCartQuantity(product.id, quantity + 1)
                           }
+                          disabled={quantity >= product.stockQuantity}
                           aria-label={`Augmenter la quantité de ${product.name}`}
                         >
                           +
