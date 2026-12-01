@@ -1,0 +1,78 @@
+[
+  {
+    "id": "renameColumn.Order.bonNumber",
+    "label": "Rename column \"Order\".\"bonNumber\" to \"notes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "notes",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"bonNumber\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "bonNumber"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"bonNumber\" on \"Order\""
+        }
+      },
+      {
+        "description": "ensure column \"notes\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "notes"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"notes\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename column \"bonNumber\" to \"notes\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" RENAME COLUMN \"bonNumber\" TO \"notes\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"notes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "notes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"notes\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"bonNumber\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "bonNumber"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"bonNumber\" on \"Order\""
+        }
+      }
+    ]
+  }
+]

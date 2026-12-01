@@ -43,7 +43,7 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
 
   ordersSheet.columns = [
     { header: "N° commande", key: "id", width: 14 },
-    { header: "N° de bon", key: "bonNumber", width: 18 },
+    { header: "Notes / remarques", key: "notes", width: 45 },
     { header: "Date", key: "createdAt", width: 20 },
     { header: "Client", key: "customerName", width: 28 },
     { header: "Téléphone", key: "customerPhone", width: 18 },
@@ -66,7 +66,7 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
   for (const order of orders) {
     ordersSheet.addRow({
       id: order.id,
-      bonNumber: order.bonNumber ?? "",
+      notes: order.notes ?? "",
       createdAt: formatDateTime(order.createdAt),
       customerName: order.customerName,
       customerPhone: order.customerPhone,
@@ -78,6 +78,8 @@ export async function buildOrdersWorkbook(orders: SafeOrder[]): Promise<Buffer> 
       status: STATUS_LABELS[order.status] ?? order.status,
     });
   }
+
+  ordersSheet.getColumn("notes").alignment = { wrapText: true, vertical: "top" };
 
   const itemsSheet = workbook.addWorksheet("Lignes", {
     views: [{ state: "frozen", ySplit: 1 }],

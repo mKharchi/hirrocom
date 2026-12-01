@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'4c8ec05c3b9f9ebe4f98ba9dd26d811aaa2d3ec184ab1c01e9418307dfb4f4d7'>;
+  StorageHashBase<'ddd21ff6fc65414ea5ce6a6efd10e1b439a5e433ae0c9949dd0f523503fc66d0'>;
 export type ExecutionHash =
   ExecutionHashBase<'f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44'>;
 export type ProfileHash =
@@ -395,13 +395,13 @@ export namespace Models {
     readonly [RelationKeys]?: never;
   };
   export type public_Order = {
-    bonNumber: FieldOutputTypes['public']['Order']['bonNumber'];
     commercialId: FieldOutputTypes['public']['Order']['commercialId'];
     commune: FieldOutputTypes['public']['Order']['commune'];
     createdAt: FieldOutputTypes['public']['Order']['createdAt'];
     customerName: FieldOutputTypes['public']['Order']['customerName'];
     customerPhone: FieldOutputTypes['public']['Order']['customerPhone'];
     id: FieldOutputTypes['public']['Order']['id'];
+    notes: FieldOutputTypes['public']['Order']['notes'];
     preparedById: FieldOutputTypes['public']['Order']['preparedById'];
     reductionAmount: FieldOutputTypes['public']['Order']['reductionAmount'];
     reductionType: FieldOutputTypes['public']['Order']['reductionType'];
@@ -584,12 +584,6 @@ type ContractBase = Omit<
             };
             readonly Order: {
               columns: {
-                readonly bonNumber: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
                 readonly commercialId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -630,6 +624,12 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'autoincrement()';
                   };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly preparedById: {
@@ -1382,10 +1382,6 @@ type ContractBase = Omit<
           };
           readonly Order: {
             readonly fields: {
-              readonly bonNumber: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly commercialId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1413,6 +1409,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly preparedById: {
                 readonly nullable: true;
@@ -1517,13 +1517,13 @@ type ContractBase = Omit<
               readonly table: 'Order';
               readonly namespaceId: 'public';
               readonly fields: {
-                readonly bonNumber: { readonly column: 'bonNumber' };
                 readonly commercialId: { readonly column: 'commercialId' };
                 readonly commune: { readonly column: 'commune' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly customerName: { readonly column: 'customerName' };
                 readonly customerPhone: { readonly column: 'customerPhone' };
                 readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
                 readonly preparedById: { readonly column: 'preparedById' };
                 readonly reductionAmount: { readonly column: 'reductionAmount' };
                 readonly reductionType: { readonly column: 'reductionType' };

@@ -1,11 +1,10 @@
 import { or } from "@prisma/orm-postgres/orm-client";
 import { db } from "@/prisma/db";
 import type { SafeOrder, SafeOrderItem, SafeOrderUser } from "./types";
-import { createOrderSchema, type CreateOrderInput } from "./validation";
+import { createOrderSchema, notesSchema, type CreateOrderInput } from "./validation";
 import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
 import { canCancelOrders } from "@/lib/auth/permissions";
 import { getAlgiersDayBoundary } from "./date";
-import { bonNumberSchema } from "./validation";
 
 type OrderRow = {
   id: number;
@@ -23,7 +22,7 @@ type OrderRow = {
   reductionAmount: string;
   totalAmount: string;
   status: SafeOrder["status"];
-  bonNumber: string | null;
+  notes: string | null;
   items: {
     id: number;
     productId: number;
@@ -55,7 +54,7 @@ function toSafeOrder(order: OrderRow): SafeOrder {
     reductionAmount: order.reductionAmount,
     totalAmount: order.totalAmount,
     status: order.status,
-    bonNumber: order.bonNumber,
+    notes: order.notes,
     items: order.items.map(
       (item): SafeOrderItem => ({
         id: item.id,
@@ -137,11 +136,10 @@ export async function resolveOrderCommercialId(
 
 export async function createOrder(
   input: CreateOrderInput,
-  commercialId: number,
-  options: { confirmDirectly?: boolean } = {}
+  commercialId: number
 ): Promise<CreateOrderResult> {
   const parsed = createOrderSchema.parse(input);
-  const bonNumber = parsed.bonNumber ?? null;
+  const notes = parsed.notes ?? null;
 
   return db.transaction(async (tx) => {
     const productIds = parsed.items.map((item) => item.productId);
@@ -218,8 +216,8 @@ export async function createOrder(
       reductionValue,
       reductionAmount: reductionAmount.toFixed(2),
       totalAmount: totalAmount.toFixed(2),
-      status: options.confirmDirectly && bonNumber ? "CONFIRMED" : "PENDING",
-      bonNumber,
+      status: "PENDING",
+      notes,
     });
 
     for (const item of parsed.items) {
@@ -286,7 +284,7 @@ function applyOrderFilters(query: any, options: ListOrdersOptions) {
         or(
           o.customerName.ilike(`%${term}%`),
           o.customerPhone.ilike(`%${term}%`),
-          o.bonNumber.ilike(`%${term}%`)
+          o.notes.ilike(`%${term}%`)
         )
       );
     }
@@ -379,19 +377,20 @@ async function recordHistory(
 export async function confirmOrder(
   orderId: number,
   actor: Actor,
-  bonNumber: string
+  notes?: string
 ): Promise<TransitionResult> {
   if (actor.role !== "SUPERADMIN" && actor.role !== "ORDER_MANAGER") {
     return { ok: false, reason: "forbidden" };
   }
-  const parsedBonNumber = bonNumberSchema.parse(bonNumber);
+  const parsedNotes = notes === undefined ? undefined : notesSchema.parse(notes);
+  const notesToSave = parsedNotes === "" ? undefined : parsedNotes;
 
   return db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
     if (!existing) return { ok: false as const, reason: "not_found" as const };
     const count = await tx.orm.public.Order.where({ id: orderId })
       .where((o) => o.status.eq("PENDING"))
-      .updateAndCount({ status: "CONFIRMED", bonNumber: parsedBonNumber });
+      .updateAndCount({ status: "CONFIRMED", ...(notesToSave !== undefined ? { notes: notesToSave } : {}) });
     if (count === 0) return { ok: false as const, reason: "conflict" as const };
     await tx.orm.public.OrderStatusHistory.create({
       orderId,
@@ -404,21 +403,21 @@ export async function confirmOrder(
   });
 }
 
-export async function editBonNumber(
+export async function editNotes(
   orderId: number,
   actor: Actor,
-  bonNumber: string
+  notes: string
 ): Promise<TransitionResult> {
   if (actor.role !== "SUPERADMIN" && actor.role !== "ORDER_MANAGER") {
     return { ok: false, reason: "forbidden" };
   }
-  const parsedBonNumber = bonNumberSchema.parse(bonNumber);
+  const parsedNotes = notesSchema.parse(notes) || null;
   const existing = await db.orm.public.Order.first({ id: orderId });
   if (!existing) return { ok: false, reason: "not_found" };
   if (existing.status === "CANCELLED") return { ok: false, reason: "conflict" };
   const count = await db.orm.public.Order.where({ id: orderId })
     .where((o) => o.status.neq("CANCELLED"))
-    .updateAndCount({ bonNumber: parsedBonNumber });
+    .updateAndCount({ notes: parsedNotes });
   if (count === 0) return { ok: false, reason: "conflict" };
   return { ok: true, order: await reloadOrder(orderId) };
 }

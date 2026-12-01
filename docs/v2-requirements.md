@@ -8,7 +8,7 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
 2. **Universal Order Cancellation** at any active status (including `SHIPPED`), available to commercials on their own orders and managers on any order.
 3. **Full User Management CRUD** (`SUPERADMIN`) and **Product Update/Delete** (`SUPERADMIN` and `PRODUCT_MANAGER`) using hybrid hard-delete / soft-archive preservation.
 4. **Product Stock Quantity Tracking** with automatic zero-stock disabling, commercial catalog visibility filtering, and transactional stock reservation/restoration.
-5. **Pre-Confirmation Order State (`PENDING`) & `Numéro de bon`** entry by `SUPERADMIN` or `ORDER_MANAGER` before an order becomes `CONFIRMED`.
+5. **Pre-Confirmation Order State (`PENDING`) & optional order notes** managed by `SUPERADMIN` or `ORDER_MANAGER` before an order becomes `CONFIRMED`.
 6. **In-App Notifications** with a dedicated `Notification` model alerting superadmins on order creation and commercial cancellations, and alerting commercials when their orders change status.
 
 ---
@@ -21,7 +21,7 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
 | Product Create, Update (incl. `stockQuantity`), Delete/Archive | Yes | Yes | No | No | No |
 | View disabled / out-of-stock products | Yes | Yes | Yes (admin list) | Yes | No |
 | Create orders | Yes | No | Yes | No | Yes |
-| Confirm `PENDING` orders & enter `Numéro de bon` | Yes | No | Yes | No | No |
+| Confirm `PENDING` orders & edit notes | Yes | No | Yes | No | No |
 | Advance orders (`CONFIRMED → PREPARING → READY → SHIPPED`) | Yes | No | Yes | Yes | No |
 | Cancel orders at any active state (incl. `SHIPPED`) | Yes (any) | No | Yes (any) | Yes (any) | Yes (own only) |
 | View all orders vs. own orders | All | None | All | All | Own only |
@@ -100,30 +100,31 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
   - **Restoration on cancellation**: When an order transitions to `CANCELLED`, inside the same transaction atomically increment `Product.stockQuantity += item.quantity` for each non-archived item. If a product's stock was `0` prior to restoration and is now `> 0` (and not archived), automatically restore `isAvailable = true`.
   - **Cart & UI guardrails**: Display remaining `stockQuantity` on product cards and enforce quantity caps in `CommercialCatalog` and `ManagerOrderCreateDialog`.
 
-### FR-5: Pre-Confirmation State (`PENDING`) & `Numéro de bon`
+### FR-5: Pre-Confirmation State (`PENDING`) & Free-Form Order Notes
 
 - **Order status workflow**:
-  - Add `PENDING` (French label: **"En attente"**) to `OrderStatus` and set it as the default initial status on order creation:
+  - `PENDING` (French label: **"En attente"**) is the default initial status on order creation:
     ```text
-    PENDING ──(SUPERADMIN / ORDER_MANAGER + mandatory Numéro de bon)──► CONFIRMED ──► PREPARING ──► READY ──► SHIPPED
-       │                                                                   │             │           │         │
-       └───────────────────────────────────(Cancel at any time)────────────┴─────────────┴───────────┴─────────┴──► CANCELLED
+    PENDING ──(SUPERADMIN / ORDER_MANAGER)──► CONFIRMED ──► PREPARING ──► READY ──► SHIPPED
+       │                                          │             │           │         │
+       └──────────────────────(Cancel at any time)┴─────────────┴───────────┴─────────┴──► CANCELLED
     ```
 - **New field on `Order`**:
-  - `bonNumber String?` (French UI and XLSX label: **"N° de bon"** / **"Numéro de bon"**).
-  - Validated as a trimmed non-empty string (`1–64` characters) upon confirmation.
+  - `notes String?` (French UI and XLSX label: **"Notes / remarques"**).
+  - Optional plain text, up to 5,000 characters; surrounding whitespace is trimmed and line breaks are preserved.
+  - Existing bon-number values are retained in this field by the migration.
 - **Confirmation transition (`PENDING → CONFIRMED`)**:
-  - Endpoint: `PATCH /api/v1/orders/:id/confirm` (and `PATCH /api/v1/orders/:id/status` with `{ status: "CONFIRMED", bonNumber }`).
+  - Endpoint: `PATCH /api/v1/orders/:id/confirm` (and `PATCH /api/v1/orders/:id/status` with `{ status: "CONFIRMED", notes? }`).
   - **Authorization**: Strictly `SUPERADMIN` and `ORDER_MANAGER`. `STOCK_MANAGER` and `COMMERCIAL` receive `403`.
   - **Behavior**:
-    - Requires a non-empty `bonNumber` (`422` if missing/blank).
+    - Notes are optional; confirmation succeeds when they are omitted or blank.
     - Uses compare-and-set (`WHERE id = ? AND status = 'PENDING'`); stale/concurrent confirmation returns `409`.
-    - Sets `status = "CONFIRMED"` and `bonNumber`, and records an `OrderStatusHistory` entry (`PENDING → CONFIRMED`).
-  - **Manager-created orders**: Orders created via `ManagerOrderCreateDialog` start as `PENDING` by default, with an **optional** `Numéro de bon` field at creation: if provided, the order is created directly as `CONFIRMED` with `bonNumber` recorded.
+    - Sets `status = "CONFIRMED"` and records an `OrderStatusHistory` entry (`PENDING → CONFIRMED`); omitted notes preserve any note already on the order.
+  - **Manager-created orders**: Orders created via `ManagerOrderCreateDialog` always start as `PENDING`, whether or not optional notes were entered.
   - **Downstream enforcement**: `PREPARING`, `READY`, and `SHIPPED` remain unreachable from `PENDING` (`409`), and bulk `ship-ready` continues targeting only `READY` orders.
 - **Visibility & export**:
-  - `bonNumber` appears on `/admin/commandes` (table, cards, detail modal), `/commercial/commandes` (table, cards, detail modal), search filtering (`search`), and as a `"N° de bon"` column in `GET /api/v1/orders/export`.
-  - `SUPERADMIN` and `ORDER_MANAGER` can edit `bonNumber` on confirmed/active orders from the detail modal if a correction is needed.
+  - Notes appear on `/admin/commandes` and `/commercial/commandes` (tables, cards, detail modals), are searchable, and export in the `"Notes / remarques"` column from `GET /api/v1/orders/export`.
+- `PATCH /api/v1/orders/:id/notes` accepts `{ notes }`; `SUPERADMIN` and `ORDER_MANAGER` can edit notes on non-cancelled orders, while commercial users can view but not edit them.
 
 ### FR-6: In-App Notifications
 
@@ -149,7 +150,7 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
 
 ## 4. Non-Functional & Verification Requirements
 
-- **Database safety**: Every schema update requires `npm run contract:emit` and a versioned migration under `migrations/app/`. Migrations preserve existing V1 data (legacy orders retain their status with `bonNumber = null`; existing users default to `isActive = true`; existing products default to `archivedAt = null`).
+- **Database safety**: Every schema update requires `npm run contract:emit` and a versioned migration under `migrations/app/`. Migrations preserve existing V1 data (legacy orders retain their status and nullable notes; existing users default to `isActive = true`; existing products default to `archivedAt = null`). Existing bon-number values are carried forward as notes.
 - **Concurrency & atomicity**: Order creation, confirmation, cancellation, stock updates, and notification emissions run inside PostgreSQL transactions (`db.transaction`) with compare-and-set row guards so conflicted (`409`) operations never double-deduct/restore stock or emit phantom notifications.
 - **Data isolation**: Notification queries and read mutations are strictly scoped to `recipientId = currentUser.id`; no user can read or mark another user's notifications.
 - **Automated verification**: `npm run lint`, `npm run test`, `npm run test:integration` (`TEST_DATABASE_URL`), `npm run test:e2e`, and `npm run build` must pass after each iteration.
@@ -170,11 +171,11 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
   - Enforce zero-stock auto-disable (`stockQuantity === 0` sets `isAvailable = false` and blocks enabling while `0`), and filter disabled/zero-stock products out of the `COMMERCIAL` catalog (`/commercial` and `GET /api/v1/products` for commercials).
   - Display remaining stock and enforce quantity limits in order-creation carts (`CommercialCatalog` and `ManagerOrderCreateDialog`), and wire atomic stock deduction on order creation (`409` on insufficient stock) plus stock restoration on cancellation (auto-re-enabling `isAvailable = true` when recovering from `0`).
 
-### Iteration 9 (V2.3) — Order Confirmation State (`En attente`) & `Numéro de bon`
+### Iteration 9 (V2.3) — Order Confirmation State (`En attente`) & Free-Form Notes
 - **What it will do**:
-  - Reintroduce `PENDING` (`"En attente"`) as the default initial `OrderStatus` and add `bonNumber` (`Numéro de bon`) to `Order` (schema + migration).
-  - Implement `PENDING → CONFIRMED` confirmation with mandatory `Numéro de bon` restricted to `SUPERADMIN` and `ORDER_MANAGER` (compare-and-set + `OrderStatusHistory` audit), plus optional `Numéro de bon` input during manager order creation and post-confirmation `bonNumber` editing.
-  - Surface `"En attente"` badges and `Numéro de bon` in `/admin/commandes`, `/commercial/commandes`, search filters, and XLSX export (`buildOrdersWorkbook`), while keeping stock reservation/restoration consistent across `PENDING` and `CONFIRMED`.
+  - Reintroduce `PENDING` (`"En attente"`) as the default initial `OrderStatus`. Iteration 9.5 replaces the original dedicated bon-number field with nullable `notes` and migrates existing values.
+  - Implement `PENDING → CONFIRMED` for `SUPERADMIN` and `ORDER_MANAGER` (compare-and-set + `OrderStatusHistory` audit); notes remain optional and manager-created orders always stay pending until explicitly confirmed.
+  - Surface `"En attente"` badges and notes in `/admin/commandes`, `/commercial/commandes`, search filters, and XLSX export (`buildOrdersWorkbook`), while keeping stock reservation/restoration consistent across `PENDING` and `CONFIRMED`.
 
 ### Iteration 10 (V2.4) — Universal Order Cancellation & Today vs. Earlier Orders Separation
 - **What it will do**:
@@ -185,5 +186,5 @@ Version 2 extends Hirrocom's internal order-management application (built on Nex
 ### Iteration 11 (V2.5) — In-App Notifications
 - **What it will do**:
   - Define the `NotificationType` enum and `Notification` model in `src/prisma/contract.prisma` (with migration) for per-recipient unread/read tracking linked to `User` and `Order`.
-  - Emit notifications transactionally on `ORDER_CREATED` (to active `SUPERADMIN`s), commercial `ORDER_CANCELLED` (to active `SUPERADMIN`s), and `ORDER_STATUS_CHANGED` (to the order's owning `COMMERCIAL`, including confirmation with `Numéro de bon`, preparation, ready, shipping/bulk-shipping, and manager cancellations).
+  - Emit notifications transactionally on `ORDER_CREATED` (to active `SUPERADMIN`s), commercial `ORDER_CANCELLED` (to active `SUPERADMIN`s), and `ORDER_STATUS_CHANGED` (to the order's owning `COMMERCIAL`, including confirmation, preparation, ready, shipping/bulk-shipping, and manager cancellations).
   - Expose recipient-scoped `/api/v1/notifications` endpoints (list with unread count, mark one read, mark all read) and add a `NotificationBell` component with 30-second visible-tab TanStack Query polling into `AdminNav` and `CommercialNav`.

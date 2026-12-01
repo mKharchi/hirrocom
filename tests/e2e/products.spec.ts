@@ -58,17 +58,32 @@ test("admin product creation, availability toggle, and list display", async ({ p
   await page.getByRole("link", { name: "Catalogue Produits" }).click();
   await expect(page).toHaveURL(/\/admin\/produits$/);
 
-  // Fill product form
-  await page.getByLabel("Identifiant du produit (ID)").fill("501");
-  await page.getByLabel("Nom du produit").fill("Café Moka 500g");
-  await page.getByLabel("Prix unitaire (DA)").fill("750.00");
-  await page.getByRole("button", { name: "Créer le produit" }).click();
+  await page.getByRole("button", { name: "+ Ajouter un produit" }).click();
+  const productDialog = page.getByRole("dialog", { name: "Ajouter un produit" });
+  await productDialog.getByLabel("Référence du produit").fill("501");
+  await productDialog.getByLabel("Nom du produit").fill("Café Moka 500g");
+  await productDialog.getByLabel("Prix unitaire (DA)").fill("750.00");
+  await productDialog.getByLabel("Quantité en stock").fill("10");
+  await productDialog.getByRole("button", { name: "Créer le produit" }).click();
 
   // Verify product appears in table
   await expect(page.getByRole("cell", { name: "#501" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Café Moka 500g", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "750,00 DA" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Disponible" })).toBeVisible();
+
+  // Create an order directly from the product catalog using its shared cart flow.
+  await page.getByRole("button", { name: "Créer une commande" }).click();
+  const orderDialog = page.getByRole("dialog", { name: "Nouvelle commande" });
+  await orderDialog.getByRole("button", { name: "Ajouter Café Moka 500g au panier" }).click();
+  await expect(orderDialog.getByRole("complementary", { name: "Panier de commande" }))
+    .toContainText("Café Moka 500g");
+  await orderDialog.getByLabel("Nom du client").fill("Client Catalogue");
+  await orderDialog.getByLabel("Téléphone").fill("0550123456");
+  await orderDialog.getByLabel("Wilaya").selectOption({ label: "Blida" });
+  await orderDialog.getByLabel("Commune").selectOption({ label: "Blida" });
+  await orderDialog.getByRole("button", { name: "Créer la commande" }).click();
+  await expect(page.getByRole("status")).toContainText("créée avec succès.");
 
   // Toggle availability
   const row501 = page.getByRole("row", { name: /#501/ });

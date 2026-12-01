@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { requireOrderManager } from "@/lib/auth/service";
 import { claimOrder, markOrderReady, cancelOrder, shipOrder, confirmOrder } from "@/lib/orders/service";
 import { apiError, handleApiError, jsonBody } from "@/lib/http";
+import { optionalNotesSchema } from "@/lib/orders/validation";
 import { z } from "zod";
-import { bonNumberSchema } from "@/lib/orders/validation";
 
 export const runtime = "nodejs";
 
@@ -13,7 +13,7 @@ type RouteParams = {
 
 const statusSchema = z.object({
   status: z.enum(["CONFIRMED", "PREPARING", "READY", "SHIPPED", "CANCELLED"]),
-  bonNumber: bonNumberSchema.optional(),
+  notes: optionalNotesSchema,
 });
 
 export async function PATCH(request: Request, { params }: RouteParams) {
@@ -33,8 +33,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     let result;
     switch (status) {
       case "CONFIRMED":
-        if (!body.bonNumber) return apiError(422, "Le numéro de bon est requis.");
-        result = await confirmOrder(numericId, { id: user.id, role: user.role }, body.bonNumber);
+        result = await confirmOrder(numericId, { id: user.id, role: user.role }, body.notes);
         break;
       case "PREPARING":
         result = await claimOrder(numericId, user.id);

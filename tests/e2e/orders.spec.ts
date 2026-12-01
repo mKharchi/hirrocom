@@ -188,10 +188,15 @@ test.describe("order workflow API and manager order creation", () => {
           customerPhone: "0550 11 22 33",
           wilaya: "Alger",
           commune: "Kouba",
+          notes: "Commande créée par un gestionnaire\nNe pas confirmer automatiquement",
         },
       });
       expect(superadminDelegated.status()).toBe(201);
-      expect((await superadminDelegated.json()).data.commercialId).toBe(commercialAId);
+      expect((await superadminDelegated.json()).data).toMatchObject({
+        commercialId: commercialAId,
+        status: "PENDING",
+        notes: "Commande créée par un gestionnaire\nNe pas confirmer automatiquement",
+      });
 
       const superadminInvalidOwner = await admin.post("/api/v1/orders", {
         data: {
@@ -216,6 +221,7 @@ test.describe("order workflow API and manager order creation", () => {
           customerPhone: "0550 12 34 56",
           wilaya: "Alger",
           commune: "Bab Ezzouar",
+          notes: "Livrer rapidement\nAppeler avant le passage",
           totalAmount: "1.00",
         },
       });
@@ -237,11 +243,20 @@ test.describe("order workflow API and manager order creation", () => {
       expect((await commercialA.get(`/api/v1/orders/${order.id}`)).status()).toBe(200);
       expect((await admin.get(`/api/v1/orders/${order.id}`)).status()).toBe(200);
 
+      expect((await commercialA.patch(`/api/v1/orders/${order.id}/notes`, {
+        data: { notes: "Interdit aux commerciaux" },
+      })).status()).toBe(403);
+      const editedNotes = await orderManager.patch(`/api/v1/orders/${order.id}/notes`, {
+        data: { notes: "Livrer rapidement\nAppeler avant le passage" },
+      });
+      expect(editedNotes.status()).toBe(200);
+
       // Commercials cannot claim preparation; managers claim and mark orders ready.
       const confirmation = await orderManager.patch(`/api/v1/orders/${order.id}/confirm`, {
-        data: { bonNumber: "BON-E2E-001" },
+        data: {},
       });
       expect(confirmation.status()).toBe(200);
+      expect((await confirmation.json()).data.notes).toBe("Livrer rapidement\nAppeler avant le passage");
       expect((await commercialB.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(403);
       const claimed = await stockManager.patch(`/api/v1/orders/${order.id}/claim`);
       expect(claimed.status()).toBe(200);
@@ -276,6 +291,8 @@ test.describe("order workflow API and manager order creation", () => {
       expect(
         (await adminList.json()).data.some((entry: { id: number }) => entry.id === order.id)
       ).toBe(true);
+      const notesSearch = await admin.get("/api/v1/orders?search=Livrer%20rapidement");
+      expect((await notesSearch.json()).data.map((entry: { id: number }) => entry.id)).toContain(order.id);
 
       // Export accepts the same filters and streams an xlsx file.
       const exported = await admin.get("/api/v1/orders/export?status=SHIPPED&wilaya=alger");
@@ -301,9 +318,7 @@ test.describe("order workflow API and manager order creation", () => {
       const second = (await secondCreated.json()).data;
       expect(second.totalAmount).toBe("1500.00");
 
-      expect((await orderManager.patch(`/api/v1/orders/${second.id}/confirm`, {
-        data: { bonNumber: "BON-E2E-002" },
-      })).status()).toBe(200);
+      expect((await orderManager.patch(`/api/v1/orders/${second.id}/confirm`, { data: {} })).status()).toBe(200);
       expect((await stockManager.patch(`/api/v1/orders/${second.id}/claim`)).status()).toBe(200);
       expect((await stockManager.patch(`/api/v1/orders/${second.id}/ready`)).status()).toBe(200);
 

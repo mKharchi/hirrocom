@@ -100,7 +100,7 @@ model Order {
   reductionAmount NumericString(10, 2)
   totalAmount     NumericString(10, 2)
   status          OrderStatus          @default(PENDING)
-  bonNumber       String?
+  notes           String?
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
   createdAt       DateTime             @default(now()) @onCreate(now())

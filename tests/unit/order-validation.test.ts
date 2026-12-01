@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  confirmOrderSchema,
   createOrderSchema,
+  editOrderNotesSchema,
   listOrdersQuerySchema,
   parseOrderFilters,
 } from "@/lib/orders/validation";
@@ -21,11 +23,16 @@ function errorsFor(input: unknown): string[] {
 }
 
 describe("createOrderSchema", () => {
-  it("trims and bounds the optional bon number", () => {
-    expect(createOrderSchema.parse({ ...validOrder, bonNumber: "  BON-001  " }).bonNumber).toBe("BON-001");
-    expect(createOrderSchema.parse({ ...validOrder, bonNumber: "" }).bonNumber).toBeUndefined();
-    expect(errorsFor({ ...validOrder, bonNumber: "x".repeat(65) })).toContain(
-      "Le numéro de bon ne doit pas dépasser 64 caractères."
+  it("normalizes optional multiline notes and enforces the 5,000-character limit", () => {
+    const parsed = createOrderSchema.parse({
+      ...validOrder,
+      notes: "  BON-001\nLivrer après 16 h  \n ",
+    });
+    expect(parsed.notes).toBe("BON-001\nLivrer après 16 h");
+    expect(createOrderSchema.parse({ ...validOrder, notes: "" }).notes).toBeUndefined();
+    expect(createOrderSchema.parse({ ...validOrder, notes: "x".repeat(5000) }).notes).toHaveLength(5000);
+    expect(errorsFor({ ...validOrder, notes: "x".repeat(5001) })).toContain(
+      "Les remarques ne doivent pas dépasser 5 000 caractères."
     );
   });
   it("accepts a valid order and coerces string IDs and quantities", () => {
@@ -178,6 +185,21 @@ describe("createOrderSchema", () => {
         reductionValue: -50,
       })
     ).toContain("La valeur de la réduction doit être supérieure ou égale à 0.");
+  });
+});
+
+describe("order notes request schemas", () => {
+  it("allows confirmation without notes and normalizes supplied notes", () => {
+    expect(confirmOrderSchema.parse({})).toEqual({});
+    expect(confirmOrderSchema.parse({ notes: "" })).toEqual({});
+    expect(confirmOrderSchema.parse({ notes: "  First line\nSecond line  " })).toEqual({
+      notes: "First line\nSecond line",
+    });
+  });
+
+  it("requires a notes property for edits but allows clearing it", () => {
+    expect(() => editOrderNotesSchema.parse({})).toThrow();
+    expect(editOrderNotesSchema.parse({ notes: "" })).toEqual({ notes: "" });
   });
 });
 

@@ -40,7 +40,7 @@ export type SafeOrder = {
   reductionAmount: string;
   totalAmount: string;
   status: OrderStatus;
-  bonNumber: string | null;
+  notes: string | null;
   items: SafeOrderItem[];
   createdAt: Date;
   updatedAt: Date;

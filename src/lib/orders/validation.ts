@@ -23,11 +23,23 @@ const commune = z
   .min(2, "La commune est requise.")
   .max(100, "La commune est trop longue.");
 
-export const bonNumberSchema = z
+/** Optional free-form order note. Surrounding whitespace is normalized only. */
+export const notesSchema = z
   .string()
   .trim()
-  .min(1, "Le numéro de bon est requis.")
-  .max(64, "Le numéro de bon ne doit pas dépasser 64 caractères.");
+  .max(5000, "Les remarques ne doivent pas dépasser 5 000 caractères.");
+
+export const optionalNotesSchema = notesSchema
+  .transform((value) => value === "" ? undefined : value)
+  .optional();
+
+export const confirmOrderSchema = z.object({
+  notes: optionalNotesSchema,
+});
+
+export const editOrderNotesSchema = z.object({
+  notes: notesSchema,
+});
 
 const orderItem = z.object({
   productId: z.coerce
@@ -56,13 +68,7 @@ export const createOrderSchema = z
     commune,
     // Required only when a superadmin or order manager creates an order on behalf of a commercial.
     commercialId: z.coerce.number().int().positive().optional(),
-    bonNumber: z
-      .string()
-      .trim()
-      .min(1, "Le numéro de bon est requis.")
-      .max(64, "Le numéro de bon ne doit pas dépasser 64 caractères.")
-      .optional()
-      .or(z.literal("").transform(() => undefined)),
+    notes: optionalNotesSchema,
     reductionType: z.enum(["PERCENTAGE", "FIXED"]).nullable().optional(),
     reductionValue: z.coerce
       .number()

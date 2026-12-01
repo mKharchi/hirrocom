@@ -1,8 +1,9 @@
-# Iteration 9 — Pending Orders, Numéro de bon & Today/Earlier Order Sections
+# Iteration 9 — Pending Orders & Today/Earlier Order Sections
 
 ## Summary
 
-Add the `PENDING` order workflow, `bonNumber`, and date-based order sections.
+Add the `PENDING` order workflow and date-based order sections. Iteration 9.5
+replaces the original bon-number field with optional free-form order notes.
 
 In the orders window used by `SUPERADMIN` and `STOCK_MANAGER`, show:
 
@@ -13,19 +14,17 @@ Today is calculated using the `Africa/Algiers` calendar day. The shared admin bo
 
 ## Key Changes
 
-- Add `PENDING` to `OrderStatus` and nullable `Order.bonNumber`.
+- Add `PENDING` to `OrderStatus`.
 - New orders default to `PENDING`.
-- Manager-created orders may include an optional bon number:
-  - omitted → `PENDING`;
-  - valid bon number → directly `CONFIRMED`.
+- Manager-created orders always remain `PENDING`; confirmation is explicit.
 - Add confirmation through:
   - `PATCH /api/v1/orders/:id/confirm`;
-  - `PATCH /api/v1/orders/:id/status` with `{ status: "CONFIRMED", bonNumber }`.
+  - `PATCH /api/v1/orders/:id/status` with `{ status: "CONFIRMED", notes? }`.
 - Restrict confirmation to `SUPERADMIN` and `ORDER_MANAGER`.
-- Validate trimmed bon numbers between 1 and 64 characters.
+- Confirmation does not require notes.
 - Use compare-and-set confirmation and record `OrderStatusHistory`.
 - Preserve stock reservation at creation; confirmation must not reserve stock again.
-- Allow `SUPERADMIN` and `ORDER_MANAGER` to correct bon numbers on non-cancelled orders.
+- Allow `SUPERADMIN` and `ORDER_MANAGER` to edit notes on non-cancelled orders.
 - Display `PENDING` and bon numbers throughout admin/commercial tables, cards, detail modals, search, and XLSX export.
 
 ## Today and Earlier Orders
@@ -44,27 +43,27 @@ Today is calculated using the `Africa/Algiers` calendar day. The shared admin bo
   - wilaya;
   - from/to dates.
 - Keep 30-second polling only while the tab is visible.
-- After confirmation, status updates, cancellation, or bon-number edits, invalidate and refresh both sections without losing filters or open modal state.
+- After confirmation, status updates, cancellation, or notes edits, invalidate and refresh both sections without losing filters or open modal state.
 - Apply the same bucketed presentation to `/commercial/commandes` to remain aligned with the V2 requirements.
 
 ## Interface Updates
 
-- Admin order creation receives an optional `"Numéro de bon"` field.
-- Pending orders expose `"Confirmer"` with a mandatory bon-number dialog.
-- Commercial users see pending orders as active orders but cannot confirm or edit bon numbers.
+- Admin order creation receives optional `"Notes / remarques"`.
+- Pending orders expose `"Confirmer"` with an optional notes textarea.
+- Commercial users see pending orders as active orders but cannot confirm or edit notes.
 - Admin and commercial order details show:
   - status;
-  - bon number;
+  - notes / remarks;
   - creation date;
   - customer and line details.
-- Add `"N° de bon"` to the XLSX order sheet.
-- Preserve `bonNumber = null` for legacy orders.
+- Add `"Notes / remarques"` to the XLSX order sheet.
+- Iteration 9.5 renames the nullable database column and preserves existing bon-number values as notes.
 
 ## Testing
 
 - Unit tests for:
   - `PENDING` status and labels;
-  - bon-number validation;
+  - optional multiline notes validation;
   - Algeria day-boundary calculations;
   - date bucket filtering;
   - XLSX export columns.
@@ -74,7 +73,7 @@ Today is calculated using the `Africa/Algiers` calendar day. The shared admin bo
   - direct manager confirmation with a bon number;
   - authorization and compare-and-set conflicts;
   - status-history creation;
-  - search by bon number;
+  - search by notes;
   - today/earlier bucket boundaries around midnight in `Africa/Algiers`;
   - independent earlier-order pagination;
   - stock remaining unchanged during confirmation.
@@ -82,7 +81,7 @@ Today is calculated using the `Africa/Algiers` calendar day. The shared admin bo
 - E2E tests for:
   - pending order creation;
   - manager confirmation;
-  - bon-number display/editing;
+  - notes display/editing;
   - today’s orders appearing above earlier orders;
   - filters applying consistently to both sections;
   - loading more earlier orders without changing today’s section.

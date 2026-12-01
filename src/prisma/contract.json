@@ -195,13 +195,6 @@
           },
           "Order": {
             "fields": {
-              "bonNumber": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
               "commercialId": {
                 "nullable": false,
                 "type": {
@@ -244,6 +237,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "notes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -408,9 +408,6 @@
             },
             "storage": {
               "fields": {
-                "bonNumber": {
-                  "column": "bonNumber"
-                },
                 "commercialId": {
                   "column": "commercialId"
                 },
@@ -428,6 +425,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "notes": {
+                  "column": "notes"
                 },
                 "preparedById": {
                   "column": "preparedById"
@@ -1328,11 +1328,6 @@
                 }
               ],
               "columns": {
-                "bonNumber": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
                 "commercialId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -1373,6 +1368,11 @@
                     "kind": "function"
                   },
                   "nullable": false
+                },
+                "notes": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "preparedById": {
                   "codecId": "pg/int4@1",
@@ -2246,7 +2246,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4c8ec05c3b9f9ebe4f98ba9dd26d811aaa2d3ec184ab1c01e9418307dfb4f4d7"
+    "storageHash": "ddd21ff6fc65414ea5ce6a6efd10e1b439a5e433ae0c9949dd0f523503fc66d0"
   },
   "execution": {
     "executionHash": "f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44",

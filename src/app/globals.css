@@ -713,10 +713,11 @@ tbody tr:hover {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: .28rem .58rem;
+  padding: .48rem;
+  margin-left: .35rem;
   border: 1px solid currentColor;
-  border-radius: 99px;
-  font-size: .72rem;
+  border-radius: 4px;
+  font-size: .92rem;
   font-weight: 750;
   white-space: nowrap;
 }
@@ -728,12 +729,12 @@ tbody tr:hover {
 
 .badge-muted {
   color: #777671;
-  background: #f5f4f1;
+  background: #efefef;
 }
 
 .badge-info {
   color: #b8201c;
-  background: var(--soft-red);
+  background: #fdfafa;
 }
 
 .badge-warning {
@@ -817,6 +818,14 @@ tbody tr:hover {
   place-items: center;
   padding: 1.25rem;
   background: #1717169e;
+}
+
+.product-form-backdrop {
+  backdrop-filter: blur(5px);
+}
+
+.product-form-modal {
+  width: min(100%, 620px);
 }
 
 .modal-card {

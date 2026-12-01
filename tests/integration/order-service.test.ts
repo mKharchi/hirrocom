@@ -7,6 +7,7 @@ import {
   confirmOrder,
   claimOrder,
   createOrder,
+  editNotes,
   getOrderById,
   listOrders,
   listOrdersForExport,
@@ -69,6 +70,7 @@ async function placeOrder(
     customerPhone: string;
     wilaya: string;
     commune: string;
+    notes: string;
     reductionType: "PERCENTAGE" | "FIXED" | null;
     reductionValue: number | null;
     status: OrderStatus;
@@ -81,6 +83,7 @@ async function placeOrder(
       customerPhone: overrides.customerPhone ?? "0550 12 34 56",
       wilaya: overrides.wilaya ?? "Alger",
       commune: overrides.commune ?? "Bab Ezzouar",
+      notes: overrides.notes,
       reductionType: overrides.reductionType,
       reductionValue: overrides.reductionValue,
     },
@@ -112,26 +115,51 @@ beforeAll(async () => {
 beforeEach(cleanDatabase);
 
 describe("pending and confirmation workflow", () => {
-  it("defaults to pending and confirms with a bon number without reserving stock again", async () => {
+  it("keeps manager-created orders pending with notes and confirms without reserving stock again", async () => {
     const commercial = await createUser("COMMERCIAL", "commercial", "Nora");
     const manager = await createUser("ORDER_MANAGER", "manager", "Manager");
     const product = await createProduct(1, "Produit", "100.00");
     const order = await placeOrder(
       commercial.id,
       [{ productId: product.id, quantity: 2 }],
-      { status: "PENDING" }
+      { status: "PENDING", notes: "BON-100\nLivrer après 16 h" }
     );
 
     expect(order.status).toBe("PENDING");
-    expect(order.bonNumber).toBeNull();
+    expect(order.notes).toBe("BON-100\nLivrer après 16 h");
     expect((await db.orm.public.Product.first({ id: product.id }))?.stockQuantity).toBe(98);
 
-    const confirmed = await confirmOrder(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "  BON-100  ");
+    const confirmed = await confirmOrder(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "");
     expect(confirmed.ok).toBe(true);
     if (!confirmed.ok) return;
     expect(confirmed.order.status).toBe("CONFIRMED");
-    expect(confirmed.order.bonNumber).toBe("BON-100");
+    expect(confirmed.order.notes).toBe("BON-100\nLivrer après 16 h");
     expect((await db.orm.public.Product.first({ id: product.id }))?.stockQuantity).toBe(98);
+  });
+
+  it("allows an authorized manager to edit and clear notes, but not after cancellation", async () => {
+    const commercial = await createUser("COMMERCIAL", "notes-commercial", "Nora");
+    const manager = await createUser("ORDER_MANAGER", "notes-manager", "Manager");
+    await createProduct(1, "Produit", "100.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+
+    const denied = await editNotes(order.id, { id: commercial.id, role: "COMMERCIAL" }, "Non autorisé");
+    expect(denied).toMatchObject({ ok: false, reason: "forbidden" });
+
+    const edited = await editNotes(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "Première ligne\nDeuxième ligne");
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.order.notes).toBe("Première ligne\nDeuxième ligne");
+
+    const cleared = await editNotes(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "");
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.order.notes).toBeNull();
+
+    await setStatus(order.id, "CANCELLED");
+    expect(
+      await editNotes(order.id, { id: manager.id, role: "ORDER_MANAGER" }, "Après annulation")
+    ).toMatchObject({ ok: false, reason: "conflict" });
   });
 });
 
@@ -351,7 +379,12 @@ describe("order listing, scoping and filters", () => {
     await placeOrder(
       commercialA.id,
       [{ productId: 1, quantity: 1 }],
-      { customerName: "Amine Bensalem", customerPhone: "0550 11 22 33", wilaya: "Alger" }
+      {
+        customerName: "Amine Bensalem",
+        customerPhone: "0550 11 22 33",
+        wilaya: "Alger",
+        notes: "Livraison urgente\nAppeler avant",
+      }
     );
     const readyOran = await placeOrder(
       commercialB.id,
@@ -376,6 +409,10 @@ describe("order listing, scoping and filters", () => {
     expect(
       (await listOrders({ search: "0661" })).data.map((o: SafeOrder) => o.id)
     ).toEqual([readyOran.id]);
+
+    expect(
+      (await listOrders({ search: "livraison urgente" })).data.map((o: SafeOrder) => o.customerName)
+    ).toEqual(["Amine Bensalem"]);
 
     expect(
       (await listOrders({ wilaya: "ora" })).data.map((o: SafeOrder) => o.id).sort()

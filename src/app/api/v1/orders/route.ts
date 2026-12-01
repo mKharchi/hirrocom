@@ -55,19 +55,12 @@ export async function POST(request: Request) {
     }
 
     const input = createOrderSchema.parse(await jsonBody(request));
-    if (user.role === "COMMERCIAL" && input.bonNumber) {
-      return apiError(422, "Les commerciaux ne peuvent pas renseigner un numéro de bon.");
-    }
     const ownership = await resolveOrderCommercialId(user, input.commercialId);
     if (!ownership.ok) {
       return apiError(422, ownership.message);
     }
 
-    const result = await createOrder(input, ownership.commercialId, {
-      confirmDirectly:
-        (user.role === "SUPERADMIN" || user.role === "ORDER_MANAGER") &&
-        Boolean(input.bonNumber),
-    });
+    const result = await createOrder(input, ownership.commercialId);
 
     if (!result.ok) {
       return apiError(409, "Un ou plusieurs produits ne sont plus disponibles.", {

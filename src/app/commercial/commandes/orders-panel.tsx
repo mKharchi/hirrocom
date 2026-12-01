@@ -102,7 +102,14 @@ export function OrdersPanel({
                 <tbody>
                   {todayOrders.map((order) => (
                     <tr key={order.id}>
-                      <td><strong>#{order.id}</strong></td>
+                      <td>
+                        <strong>#{order.id}</strong>
+                        {order.notes ? (
+                          <div className="muted" style={{ fontSize: ".78rem", maxWidth: "16rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                            {order.notes}
+                          </div>
+                        ) : null}
+                      </td>
                       <td>
                         <strong>{order.customerName}</strong>
                         <br />
@@ -138,6 +145,11 @@ export function OrdersPanel({
                     <div className="table-card-title-group">
                       <span className="table-card-id">#{order.id}</span>
                       <h3 className="table-card-title">{order.customerName}</h3>
+                      {order.notes ? (
+                        <span className="muted" style={{ fontSize: ".8rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                          {order.notes}
+                        </span>
+                      ) : null}
                       <span className="muted" style={{ fontSize: "0.82rem" }}>
                         {order.wilaya} — {order.commune}
                       </span>
@@ -210,7 +222,14 @@ export function OrdersPanel({
                 <tbody>
                   {earlierOrders.map((order) => (
                     <tr key={order.id}>
-                      <td><strong>#{order.id}</strong></td>
+                      <td>
+                        <strong>#{order.id}</strong>
+                        {order.notes ? (
+                          <div className="muted" style={{ fontSize: ".78rem", maxWidth: "16rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                            {order.notes}
+                          </div>
+                        ) : null}
+                      </td>
                       <td>
                         {order.customerName}
                         <br />
@@ -246,6 +265,11 @@ export function OrdersPanel({
                     <div className="table-card-title-group">
                       <span className="table-card-id">#{order.id}</span>
                       <h3 className="table-card-title">{order.customerName}</h3>
+                      {order.notes ? (
+                        <span className="muted" style={{ fontSize: ".8rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                          {order.notes}
+                        </span>
+                      ) : null}
                     </div>
                     <span className={ORDER_STATUS_BADGES[order.status]}>
                       {ORDER_STATUS_LABELS[order.status]}
@@ -352,7 +376,12 @@ export function OrdersPanel({
             </div>
 
             <dl className="detail-list" style={{ marginTop: "1.2rem" }}>
-              <div><dt>N° de bon</dt><dd>{selected.bonNumber ?? "—"}</dd></div>
+              <div>
+                <dt>Notes / remarques</dt>
+                <dd style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                  {selected.notes || "Aucune remarque."}
+                </dd>
+              </div>
               <div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div>
               <div><dt>Wilaya</dt><dd>{selected.wilaya}</dd></div>
               <div><dt>Commune</dt><dd>{selected.commune}</dd></div>

@@ -1,15 +1,33 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CldUploadButton } from "next-cloudinary";
 import { useRouter } from "next/navigation";
+import { ManagerOrderCreateDialog } from "@/app/admin/components/manager-order-create-dialog";
+import type { SafeUser, UserRole } from "@/lib/auth/types";
 import type { SafeProduct } from "@/lib/products/types";
 
-export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduct[] }) {
+export function ProductsPanel({
+  initialProducts,
+  userId,
+  userRole,
+  commercials,
+  canCreateOrder,
+}: {
+  initialProducts: SafeProduct[];
+  userId: number;
+  userRole: UserRole;
+  commercials: SafeUser[];
+  canCreateOrder: boolean;
+}) {
   const router = useRouter();
 
   const [products, setProducts] = useState<SafeProduct[]>(initialProducts);
   const [editingProduct, setEditingProduct] = useState<SafeProduct | null>(null);
+  const [productFormOpen, setProductFormOpen] = useState(false);
+  const [orderFormOpen, setOrderFormOpen] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
+  const productFormRef = useRef<HTMLDivElement>(null);
 
   const [reference, setReference] = useState<string>("");
   const [name, setName] = useState<string>("");
@@ -31,7 +49,9 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   const [deletePending, setDeletePending] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string>("");
 
-
+  useEffect(() => {
+    if (productFormOpen) productFormRef.current?.focus();
+  }, [productFormOpen]);
 
   function startEditing(product: SafeProduct) {
     setEditingProduct(product);
@@ -44,6 +64,20 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   //  setSelectedFile(null);
     setPreviewUrl(product.pictureUrl || "");
     setError("");
+    setProductFormOpen(true);
+  }
+
+  function startCreatingProduct() {
+    setEditingProduct(null);
+    setReference("");
+    setName("");
+    setPrice("");
+    setStockQuantity("0");
+    setIsAvailable(true);
+    setPictureUrl("");
+    setPreviewUrl("");
+    setError("");
+    setProductFormOpen(true);
   }
 
   function cancelEditing() {
@@ -57,6 +91,32 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
  //   setSelectedFile(null);
     setPreviewUrl("");
     setError("");
+    setProductFormOpen(false);
+  }
+
+  async function refreshCatalogAfterOrder() {
+    try {
+      const response = await fetch("/api/v1/products?limit=50", { cache: "no-store" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(payload?.data)) {
+        throw new Error(payload?.error?.message ?? "Impossible d’actualiser le catalogue.");
+      }
+      setProducts(payload.data as SafeProduct[]);
+      setCatalogError("");
+    } catch (refreshError) {
+      setCatalogError(
+        refreshError instanceof Error
+          ? `La commande a été créée, mais le catalogue n’a pas pu être actualisé : ${refreshError.message}`
+          : "La commande a été créée, mais le catalogue n’a pas pu être actualisé."
+      );
+    }
+  }
+
+  function handleOrderCreated(orderId: number) {
+    setOrderFormOpen(false);
+    setStatusMessage(`Commande #${orderId} créée avec succès.`);
+    void refreshCatalogAfterOrder();
+    router.refresh();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -205,15 +265,48 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
   });
 
   return (
-    <div className="admin-grid">
-      {/* Product Form */}
-      <section className="card">
-        <h2>{editingProduct ? `Modifier le produit #${editingProduct.reference}` : "Ajouter un produit"}</h2>
+    <div className="stack" style={{ gap: "1.25rem" }}>
+      {productFormOpen ? (
+        <div
+          className="modal-backdrop product-form-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!pending) cancelEditing();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !pending) cancelEditing();
+          }}
+        >
+          <section
+            ref={productFormRef}
+            className="card modal-card product-form-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-form-title"
+            tabIndex={-1}
+            onClick={(event) => event.stopPropagation()}
+          >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", alignItems: "flex-start" }}>
+          <div>
+            <h2 id="product-form-title">
+              {editingProduct ? `Modifier le produit #${editingProduct.reference}` : "Ajouter un produit"}
+            </h2>
         <p className="muted">
           {editingProduct
             ? "Mettez à jour les informations du produit."
             : "Renseignez les détails du nouveau produit avec sa référence."}
         </p>
+          </div>
+          <button
+            type="button"
+            className="button-secondary button-small"
+            onClick={cancelEditing}
+            disabled={pending}
+            aria-label="Fermer le formulaire produit"
+          >
+            Fermer
+          </button>
+        </div>
 
         <form className="stack product-form" onSubmit={handleSubmit}>
           <label>
@@ -369,13 +462,27 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             ) : null}
           </div>
         </form>
-      </section>
+          </section>
+        </div>
+      ) : null}
 
       {/* Product List */}
       <section className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.8rem" }}>
           <h2>Catalogue ({filteredProducts.length})</h2>
-          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
+            <button type="button" onClick={startCreatingProduct}>
+              + Ajouter un produit
+            </button>
+            {canCreateOrder ? (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => setOrderFormOpen(true)}
+              >
+                Créer une commande
+              </button>
+            ) : null}
             <input
               type="search"
               placeholder="Rechercher (nom ou référence)…"
@@ -396,6 +503,12 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
             </select>
           </div>
         </div>
+
+        {catalogError ? (
+          <p className="form-error" role="alert" style={{ marginTop: "1rem" }}>
+            {catalogError}
+          </p>
+        ) : null}
 
         {statusMessage ? (
           <div className="notice" role="status" style={{ marginTop: "1rem", marginBottom: 0, padding: ".85rem 1rem" }}>
@@ -563,6 +676,16 @@ export function ProductsPanel({ initialProducts }: { initialProducts: SafeProduc
           </div>
         </div>
       </section>
+
+      {orderFormOpen ? (
+        <ManagerOrderCreateDialog
+          userId={userId}
+          commercials={commercials}
+          userRole={userRole}
+          onSuccess={handleOrderCreated}
+          onClose={() => setOrderFormOpen(false)}
+        />
+      ) : null}
 
       {deletingProduct ? (
         <div

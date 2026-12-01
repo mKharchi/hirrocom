@@ -20,7 +20,7 @@ function makeOrder(overrides: Partial<SafeOrder> = {}): SafeOrder {
     reductionAmount: "0.00",
     totalAmount: "1750.00",
     status: "READY",
-    bonNumber: "BON-2026-001",
+    notes: "BON-2026-001\nLivrer après 16 h",
     items: [
       {
         id: 1,
@@ -59,9 +59,10 @@ describe("buildOrdersWorkbook", () => {
     expect(itemsSheet!.rowCount).toBe(3);
 
     expect(ordersSheet!.getRow(1).getCell(1).value).toBe("N° commande");
+    expect(ordersSheet!.getRow(1).getCell(2).value).toBe("Notes / remarques");
     const row = ordersSheet!.getRow(2);
     expect(row.getCell(1).value).toBe(42);
-    expect(row.getCell(2).value).toBe("BON-2026-001");
+    expect(row.getCell(2).value).toBe("BON-2026-001\nLivrer après 16 h");
     expect(row.getCell(4).value).toBe("Amine Bensalem");
     expect(row.getCell(5).value).toBe("0550 12 34 56");
     expect(row.getCell(8).value).toBe("Yasmine Kaci");
