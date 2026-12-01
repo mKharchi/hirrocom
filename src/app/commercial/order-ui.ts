@@ -1,4 +1,4 @@
-import type { OrderStatus, SafeOrder } from "@/lib/orders/types";
+import type { OrderStatus, SafeOrder, SafeOrderExchange } from "@/lib/orders/types";
 import {
   computeOrderReduction,
   formatReductionLabel,
@@ -19,9 +19,12 @@ export {
  * The reduction fields are optional on purpose: the API does not expose them
  * yet, so the UI keeps working until the backend starts returning them.
  */
-export type ClientOrder = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
+export type ClientOrderExchange = Omit<SafeOrderExchange, "createdAt"> & { createdAt: string };
+
+export type ClientOrder = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges"> & {
   createdAt: string;
   updatedAt: string;
+  exchanges?: ClientOrderExchange[];
   subtotalAmount?: string | number | null;
   reductionType?: string | null;
   reductionValue?: string | number | null;
@@ -35,6 +38,9 @@ function toIso(value: string | Date): string {
 export function toClientOrder(order: SafeOrder | ClientOrder): ClientOrder {
   return {
     ...order,
+    ...(order.exchanges
+      ? { exchanges: order.exchanges.map((exchange) => ({ ...exchange, createdAt: toIso(exchange.createdAt) })) }
+      : {}),
     createdAt: toIso(order.createdAt),
     updatedAt: toIso(order.updatedAt),
   };

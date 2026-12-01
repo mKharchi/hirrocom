@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'ddd21ff6fc65414ea5ce6a6efd10e1b439a5e433ae0c9949dd0f523503fc66d0'>;
+  StorageHashBase<'239705f0fe8872451f4804fbf92dda29eaae3005969e69733da8867bfed369ee'>;
 export type ExecutionHash =
-  ExecutionHashBase<'f45078ef48cc89298d602073971d3ff637f4d8c9819ffa8a160709a31d344e44'>;
+  ExecutionHashBase<'6e9c6c27c1ff7568a83df8ad462e77bce5a37c816dd606548eba0c5b858b264f'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -290,6 +290,20 @@ type FieldTypeOverrides = {
             'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         };
       };
+      readonly OrderExchange: {
+        readonly nextStatus: {
+          readonly output:
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          readonly input:
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        };
+        readonly previousStatus: {
+          readonly output:
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          readonly input:
+            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        };
+      };
       readonly OrderStatusHistory: {
         readonly nextStatus: {
           readonly output:
@@ -339,6 +353,20 @@ type ColumnTypeOverrides = {
         readonly input: 'PERCENTAGE' | 'FIXED';
       };
       readonly status: {
+        readonly output:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+      };
+    };
+    readonly OrderExchange: {
+      readonly nextStatus: {
+        readonly output:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+        readonly input:
+          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+      };
+      readonly previousStatus: {
         readonly output:
           'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
         readonly input:
@@ -412,10 +440,28 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
     wilaya: FieldOutputTypes['public']['Order']['wilaya'];
     commercial: public_User;
+    exchanges: public_OrderExchange[];
     items: public_OrderItem[];
     preparedBy: public_User | null;
     statusHistory: public_OrderStatusHistory[];
-    readonly [RelationKeys]?: 'commercial' | 'items' | 'preparedBy' | 'statusHistory';
+    readonly [RelationKeys]?: 'commercial' | 'exchanges' | 'items' | 'preparedBy' | 'statusHistory';
+  };
+  export type public_OrderExchange = {
+    actorId: FieldOutputTypes['public']['OrderExchange']['actorId'];
+    createdAt: FieldOutputTypes['public']['OrderExchange']['createdAt'];
+    id: FieldOutputTypes['public']['OrderExchange']['id'];
+    newItems: FieldOutputTypes['public']['OrderExchange']['newItems'];
+    newTotalAmount: FieldOutputTypes['public']['OrderExchange']['newTotalAmount'];
+    nextStatus: FieldOutputTypes['public']['OrderExchange']['nextStatus'];
+    orderId: FieldOutputTypes['public']['OrderExchange']['orderId'];
+    previousItems: FieldOutputTypes['public']['OrderExchange']['previousItems'];
+    previousStatus: FieldOutputTypes['public']['OrderExchange']['previousStatus'];
+    previousTotalAmount: FieldOutputTypes['public']['OrderExchange']['previousTotalAmount'];
+    replacementItems: FieldOutputTypes['public']['OrderExchange']['replacementItems'];
+    returnedItems: FieldOutputTypes['public']['OrderExchange']['returnedItems'];
+    actor: public_User;
+    order: public_Order;
+    readonly [RelationKeys]?: 'actor' | 'order';
   };
   export type public_OrderItem = {
     createdAt: FieldOutputTypes['public']['OrderItem']['createdAt'];
@@ -482,6 +528,7 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     username: FieldOutputTypes['public']['User']['username'];
     createdBy: public_User | null;
+    exchanges: public_OrderExchange[];
     orders: public_Order[];
     ordersPrepared: public_Order[];
     productsCreated: public_Product[];
@@ -490,6 +537,7 @@ export namespace Models {
     usersCreated: public_User[];
     readonly [RelationKeys]?:
       | 'createdBy'
+      | 'exchanges'
       | 'orders'
       | 'ordersPrepared'
       | 'productsCreated'
@@ -503,6 +551,7 @@ export declare const models: {
   public: {
     AuthThrottle: Models.public_AuthThrottle;
     Order: Models.public_Order;
+    OrderExchange: Models.public_OrderExchange;
     OrderItem: Models.public_OrderItem;
     OrderStatusHistory: Models.public_OrderStatusHistory;
     Product: Models.public_Product;
@@ -742,6 +791,138 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Order';
                     readonly columns: readonly ['preparedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly OrderExchange: {
+              columns: {
+                readonly actorId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly newItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly newTotalAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly nextStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly orderId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly previousItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly previousStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly previousTotalAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly replacementItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly returnedItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'OrderExchange_actorId_idx_a58f6b4b';
+                  readonly prefix: 'OrderExchange_actorId_idx';
+                  readonly columns: readonly ['actorId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OrderExchange_orderId_createdAt_idx_cf5e070a';
+                  readonly prefix: 'OrderExchange_orderId_createdAt_idx';
+                  readonly columns: readonly ['orderId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OrderExchange_orderId_idx_d284871b';
+                  readonly prefix: 'OrderExchange_orderId_idx';
+                  readonly columns: readonly ['orderId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrderExchange';
+                    readonly columns: readonly ['orderId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrderExchange';
+                    readonly columns: readonly ['actorId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1310,6 +1491,10 @@ type ContractBase = Omit<
       readonly model: 'AuthThrottle';
     };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
+    readonly OrderExchange: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OrderExchange';
+    };
     readonly OrderItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'OrderItem' };
     readonly OrderStatusHistory: {
       readonly namespace: 'public' & NamespaceId;
@@ -1481,6 +1666,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly exchanges: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderExchange';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
               readonly items: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1533,6 +1729,111 @@ type ContractBase = Omit<
                 readonly totalAmount: { readonly column: 'totalAmount' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly wilaya: { readonly column: 'wilaya' };
+              };
+            };
+          };
+          readonly OrderExchange: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly newItems: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly newTotalAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly nextStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly previousItems: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly previousStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly previousTotalAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 10; readonly scale: 2 };
+                };
+              };
+              readonly replacementItems: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly returnedItems: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'OrderExchange';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly newItems: { readonly column: 'newItems' };
+                readonly newTotalAmount: { readonly column: 'newTotalAmount' };
+                readonly nextStatus: { readonly column: 'nextStatus' };
+                readonly orderId: { readonly column: 'orderId' };
+                readonly previousItems: { readonly column: 'previousItems' };
+                readonly previousStatus: { readonly column: 'previousStatus' };
+                readonly previousTotalAmount: { readonly column: 'previousTotalAmount' };
+                readonly replacementItems: { readonly column: 'replacementItems' };
+                readonly returnedItems: { readonly column: 'returnedItems' };
               };
             };
           };
@@ -1940,6 +2241,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly exchanges: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderExchange';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
               readonly orders: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2167,6 +2479,18 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Order';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'OrderExchange';
+            readonly field: 'createdAt';
             readonly namespace: 'public';
           };
         },

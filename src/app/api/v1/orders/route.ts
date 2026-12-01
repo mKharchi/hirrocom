@@ -39,6 +39,7 @@ export async function GET(request: Request) {
       limit: filters.limit,
       cursor: filters.cursor,
       bucket: filters.bucket,
+      includeExchanges: true,
     });
 
     return NextResponse.json(result);

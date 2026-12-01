@@ -1,0 +1,1368 @@
+[
+  {
+    "id": "dropCheckConstraint.Order.Order_status_check_3bd570c9",
+    "label": "Drop check constraint \"Order_status_check_3bd570c9\" on \"Order\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_3bd570c9",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_3bd570c9\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_3bd570c9",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Order_status_check_3bd570c9\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Order_status_check_3bd570c9\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" DROP CONSTRAINT \"Order_status_check_3bd570c9\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Order_status_check_3bd570c9\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_3bd570c9",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_3bd570c9\" on \"Order\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderStatusHistory.OrderStatusHistory_nextStatus_check_f3591938",
+    "label": "Drop check constraint \"OrderStatusHistory_nextStatus_check_f3591938\" on \"OrderStatusHistory\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_nextStatus_check_f3591938",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_nextStatus_check_f3591938\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_f3591938",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_f3591938\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderStatusHistory_nextStatus_check_f3591938\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" DROP CONSTRAINT \"OrderStatusHistory_nextStatus_check_f3591938\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderStatusHistory_nextStatus_check_f3591938\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_f3591938",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_f3591938\" on \"OrderStatusHistory\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderStatusHistory.OrderStatusHistory_previousStatus_check_32fccffd",
+    "label": "Drop check constraint \"OrderStatusHistory_previousStatus_check_32fccffd\" on \"OrderStatusHistory\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_previousStatus_check_32fccffd",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_previousStatus_check_32fccffd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_32fccffd",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_32fccffd\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderStatusHistory_previousStatus_check_32fccffd\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" DROP CONSTRAINT \"OrderStatusHistory_previousStatus_check_32fccffd\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderStatusHistory_previousStatus_check_32fccffd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_32fccffd",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_32fccffd\" on \"OrderStatusHistory\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.Product.Product_isAvailable_archivedAt_idx_e59147c5",
+    "label": "Drop index \"Product_isAvailable_archivedAt_idx_e59147c5\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Product_isAvailable_archivedAt_idx_e59147c5",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Product_isAvailable_archivedAt_idx_e59147c5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Product_isAvailable_archivedAt_idx_e59147c5\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"Product_isAvailable_archivedAt_idx_e59147c5\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"Product_isAvailable_archivedAt_idx_e59147c5\"",
+        "sql": "DROP INDEX \"public\".\"Product_isAvailable_archivedAt_idx_e59147c5\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Product_isAvailable_archivedAt_idx_e59147c5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Product_isAvailable_archivedAt_idx_e59147c5\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Product_isAvailable_archivedAt_idx_e59147c5\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.OrderExchange",
+    "label": "Create table \"OrderExchange\"",
+    "summary": "Creates table \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OrderExchange\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"OrderExchange\"",
+        "sql": "CREATE TABLE \"public\".\"OrderExchange\" (\n  \"actorId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"newItems\" text NOT NULL,\n  \"newTotalAmount\" numeric(10,2) NOT NULL,\n  \"nextStatus\" text NOT NULL,\n  \"orderId\" int4 NOT NULL,\n  \"previousItems\" text NOT NULL,\n  \"previousStatus\" text NOT NULL,\n  \"previousTotalAmount\" numeric(10,2) NOT NULL,\n  \"replacementItems\" text NOT NULL,\n  \"returnedItems\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"OrderExchange_nextStatus_check_c9cc4de8\" CHECK (\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')),\n  CONSTRAINT \"OrderExchange_previousStatus_check_e2723c07\" CHECK (\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"OrderExchange\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OrderExchange\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.notes",
+    "label": "Add column \"notes\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "notes",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"notes\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "notes"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"notes\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"notes\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"notes\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"notes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "notes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"notes\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"notes\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "notes",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Product.stockQuantity",
+    "label": "Add column \"stockQuantity\" to \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "stockQuantity",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"stockQuantity\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "stockQuantity"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"stockQuantity\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"stockQuantity\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD COLUMN \"stockQuantity\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"stockQuantity\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "stockQuantity"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"stockQuantity\" on \"Product\""
+        }
+      },
+      {
+        "description": "verify column \"stockQuantity\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "stockQuantity",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"stockQuantity\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "stockQuantity",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.archivedUsername",
+    "label": "Add column \"archivedUsername\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "archivedUsername",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"archivedUsername\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"archivedUsername\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"archivedUsername\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"archivedUsername\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"archivedUsername\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"archivedUsername\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"archivedUsername\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "archivedUsername",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OrderItem.productReference",
+    "label": "Add column \"productReference\" to \"OrderItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"productReference\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"productReference\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ADD COLUMN \"productReference\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"productReference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "verify column \"productReference\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-OrderItem-productReference",
+    "label": "Data transform: backfill-OrderItem-productReference",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-OrderItem-productReference has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-OrderItem-productReference",
+        "sql": "UPDATE \"public\".\"OrderItem\" SET \"productReference\" = \"productId\", \"updatedAt\" = $1 WHERE \"productReference\" IS NULL",
+        "params": [
+          "2026-12-01T14:37:23.929Z"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-OrderItem-productReference resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL LIMIT 1) AS ok",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "OrderItem",
+            "column": "productReference",
+            "reason": "backfillMissedRows"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.OrderItem.productReference",
+    "label": "Set NOT NULL on \"OrderItem\".\"productReference\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "productReference",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"productReference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"productReference\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"productReference\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"OrderItem\" WHERE \"productReference\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "OrderItem",
+            "column": "productReference",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"productReference\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ALTER COLUMN \"productReference\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"productReference\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "productReference",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Product.reference",
+    "label": "Add column \"reference\" to \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reference\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reference\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD COLUMN \"reference\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reference\" on \"Product\""
+        }
+      },
+      {
+        "description": "verify column \"reference\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-Product-reference",
+    "label": "Data transform: backfill-Product-reference",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-Product-reference has work to do",
+        "sql": "SELECT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-Product-reference",
+        "sql": "UPDATE \"public\".\"Product\" SET \"reference\" = \"id\", \"updatedAt\" = $1 WHERE \"reference\" IS NULL",
+        "params": [
+          "2026-12-01T14:37:23.939Z"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-Product-reference resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT \"id\" AS \"id\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL LIMIT 1) AS ok",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "Product",
+            "column": "reference",
+            "reason": "backfillMissedRows"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.Product.reference",
+    "label": "Set NOT NULL on \"Product\".\"reference\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reference\" on \"Product\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"reference\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"Product\" WHERE \"reference\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "Product",
+            "column": "reference",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"reference\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ALTER COLUMN \"reference\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "reference",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.public.Product_active_reference_unique",
+    "label": "Create active product reference unique index",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Product_active_reference_unique",
+        "table": "Product"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create active product reference unique index",
+        "sql": "CREATE UNIQUE INDEX \"Product_active_reference_unique\" ON \"public\".\"Product\" (\"reference\") WHERE \"archivedAt\" IS NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify active product reference unique index exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'Product' AND indexname = 'Product_active_reference_unique')"
+      }
+    ]
+  },
+  {
+    "id": "data.public.Product_disable_zero_stock",
+    "label": "Disable products initialized with zero stock",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "table": "Product",
+        "name": "Product"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "disable zero-stock products",
+        "sql": "UPDATE \"public\".\"Product\" SET \"isAvailable\" = false WHERE \"stockQuantity\" = 0 AND \"isAvailable\" = true"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify zero-stock products are unavailable",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"Product\" WHERE \"stockQuantity\" = 0 AND \"isAvailable\" = true)"
+      }
+    ]
+  },
+  {
+    "id": "setDefault.Order.status",
+    "label": "Set default on \"Order\".\"status\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "status",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"status\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "status"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"status\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"status\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ALTER COLUMN \"status\" SET DEFAULT 'PENDING'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "setDefault.Product.id",
+    "label": "Set default on \"Product\".\"id\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "id",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"id\" on \"Product\""
+        }
+      },
+      {
+        "description": "ensure column \"id\" owns a sequence or no relation is named \"public\".\"Product_id_seq\" (rename that relation, or write this migration with migration new)",
+        "sql": "SELECT ((pg_get_serial_sequence($1, $2)::regclass) IS NOT NULL OR (to_regclass($3)) IS NULL) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "\"public\".\"Product_id_seq\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create sequence \"Product_id_seq\" owned by \"id\" unless the column owns one",
+        "sql": "DO $prisma$ BEGIN IF pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass IS NULL THEN CREATE SEQUENCE \"public\".\"Product_id_seq\" AS integer; ALTER SEQUENCE \"public\".\"Product_id_seq\" OWNED BY \"public\".\"Product\".\"id\"; END IF; END $prisma$"
+      },
+      {
+        "description": "change the sequence column \"id\" owns to integer",
+        "sql": "DO $prisma$ BEGIN EXECUTE format('ALTER SEQUENCE %s AS integer', pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass); END $prisma$"
+      },
+      {
+        "description": "set default on \"id\" to the sequence it owns",
+        "sql": "DO $prisma$ BEGIN EXECUTE format('ALTER TABLE %s ALTER COLUMN %I SET DEFAULT nextval(%L::regclass)', '\"public\".\"Product\"', 'id', pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass::text); END $prisma$"
+      },
+      {
+        "description": "start the sequence column \"id\" owns past the largest \"id\"",
+        "sql": "SELECT setval(pg_get_serial_sequence('\"public\".\"Product\"', 'id')::regclass, GREATEST(COALESCE(MAX(\"id\"), 0), 0) + 1, false) FROM \"public\".\"Product\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"id\" takes its default from an attached sequence",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attrdef\" AS \"d\" INNER JOIN \"pg_attribute\" AS \"a\" ON (\"a\".\"attrelid\" = \"d\".\"adrelid\" AND \"a\".\"attnum\" = \"d\".\"adnum\") INNER JOIN \"pg_depend\" AS \"dep\" ON \"dep\".\"objid\" = \"d\".\"oid\" WHERE (\"d\".\"adrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"dep\".\"classid\" = 'pg_attrdef'::regclass AND \"dep\".\"refclassid\" = 'pg_class'::regclass AND \"dep\".\"refobjid\" = pg_get_serial_sequence($3, $4)::regclass)) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "\"public\".\"Product\"",
+          "id"
+        ]
+      },
+      {
+        "description": "verify column \"id\" owns a sequence of type integer",
+        "sql": "SELECT ((pg_get_serial_sequence($1, $2)::regclass) IS NOT NULL AND EXISTS (SELECT 1 AS \"one\" FROM \"pg_sequence\" AS \"s\" WHERE (\"s\".\"seqrelid\" = pg_get_serial_sequence($1, $2)::regclass AND \"s\".\"seqtypid\" = to_regtype($3)))) AS \"result\"",
+        "params": [
+          "\"public\".\"Product\"",
+          "id",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.Order_status_check_d576a3d8",
+    "label": "Add check constraint \"Order_status_check_d576a3d8\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_d576a3d8",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_d576a3d8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_d576a3d8",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_d576a3d8\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Order_status_check_d576a3d8\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"Order_status_check_d576a3d8\" CHECK (\"status\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Order_status_check_d576a3d8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Order_status_check_d576a3d8",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderStatusHistory.OrderStatusHistory_nextStatus_check_c9cc4de8",
+    "label": "Add check constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" on \"OrderStatusHistory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_nextStatus_check_c9cc4de8",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" ADD CONSTRAINT \"OrderStatusHistory_nextStatus_check_c9cc4de8\" CHECK (\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderStatusHistory\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderStatusHistory.OrderStatusHistory_previousStatus_check_e2723c07",
+    "label": "Add check constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" on \"OrderStatusHistory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_previousStatus_check_e2723c07",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderStatusHistory_previousStatus_check_e2723c07\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" ADD CONSTRAINT \"OrderStatusHistory_previousStatus_check_e2723c07\" CHECK (\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderStatusHistory\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderExchange.OrderExchange_actorId_idx_a58f6b4b",
+    "label": "Create index \"OrderExchange_actorId_idx_a58f6b4b\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderExchange_actorId_idx_a58f6b4b",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderExchange_actorId_idx_a58f6b4b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_actorId_idx_a58f6b4b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderExchange_actorId_idx_a58f6b4b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderExchange_actorId_idx_a58f6b4b\"",
+        "sql": "CREATE INDEX \"OrderExchange_actorId_idx_a58f6b4b\" ON \"public\".\"OrderExchange\" (\"actorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderExchange_actorId_idx_a58f6b4b\" exists on \"OrderExchange\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_actorId_idx_a58f6b4b\"",
+          "i",
+          "I",
+          "\"public\".\"OrderExchange\"",
+          "btree",
+          "[\"actorId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderExchange.OrderExchange_orderId_createdAt_idx_cf5e070a",
+    "label": "Create index \"OrderExchange_orderId_createdAt_idx_cf5e070a\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderExchange_orderId_createdAt_idx_cf5e070a",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderExchange_orderId_createdAt_idx_cf5e070a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_orderId_createdAt_idx_cf5e070a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderExchange_orderId_createdAt_idx_cf5e070a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderExchange_orderId_createdAt_idx_cf5e070a\"",
+        "sql": "CREATE INDEX \"OrderExchange_orderId_createdAt_idx_cf5e070a\" ON \"public\".\"OrderExchange\" (\"orderId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderExchange_orderId_createdAt_idx_cf5e070a\" exists on \"OrderExchange\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_orderId_createdAt_idx_cf5e070a\"",
+          "i",
+          "I",
+          "\"public\".\"OrderExchange\"",
+          "btree",
+          "[\"orderId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderExchange.OrderExchange_orderId_idx_d284871b",
+    "label": "Create index \"OrderExchange_orderId_idx_d284871b\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderExchange_orderId_idx_d284871b",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderExchange_orderId_idx_d284871b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_orderId_idx_d284871b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderExchange_orderId_idx_d284871b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderExchange_orderId_idx_d284871b\"",
+        "sql": "CREATE INDEX \"OrderExchange_orderId_idx_d284871b\" ON \"public\".\"OrderExchange\" (\"orderId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderExchange_orderId_idx_d284871b\" exists on \"OrderExchange\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderExchange_orderId_idx_d284871b\"",
+          "i",
+          "I",
+          "\"public\".\"OrderExchange\"",
+          "btree",
+          "[\"orderId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Product.Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd",
+    "label": "Create index \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\" on \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\"",
+        "sql": "CREATE INDEX \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\" ON \"public\".\"Product\" (\"isAvailable\", \"stockQuantity\", \"archivedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\" exists on \"Product\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Product_isAvailable_stockQuantity_archivedAt_idx_911e0bdd\"",
+          "i",
+          "I",
+          "\"public\".\"Product\"",
+          "btree",
+          "[\"isAvailable\",\"stockQuantity\",\"archivedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.OrderExchange.OrderExchange_orderId_fkey",
+    "label": "Add foreign key \"OrderExchange_orderId_fkey\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "OrderExchange_orderId_fkey",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"OrderExchange_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_orderId_fkey",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"OrderExchange_orderId_fkey\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"OrderExchange_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\"\nADD CONSTRAINT \"OrderExchange_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"Order\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"OrderExchange_orderId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "OrderExchange_orderId_fkey",
+          "public",
+          "\"public\".\"OrderExchange\"",
+          "f",
+          "[\"orderId\"]",
+          "\"public\".\"Order\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.OrderExchange.OrderExchange_actorId_fkey",
+    "label": "Add foreign key \"OrderExchange_actorId_fkey\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "OrderExchange_actorId_fkey",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"OrderExchange_actorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_actorId_fkey",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"OrderExchange_actorId_fkey\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"OrderExchange_actorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\"\nADD CONSTRAINT \"OrderExchange_actorId_fkey\"\nFOREIGN KEY (\"actorId\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"OrderExchange_actorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "OrderExchange_actorId_fkey",
+          "public",
+          "\"public\".\"OrderExchange\"",
+          "f",
+          "[\"actorId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

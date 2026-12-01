@@ -8,6 +8,7 @@ import {
   claimOrder,
   createOrder,
   editNotes,
+  exchangeOrder,
   getOrderById,
   listOrders,
   listOrdersForExport,
@@ -596,31 +597,32 @@ describe("cancellation permissions", () => {
     expect((await getOrderById(order.id))?.status).toBe("CONFIRMED");
   });
 
-  it("forbids the owning commercial from cancelling once preparation started", async () => {
+  it("lets the owning commercial cancel even after preparation started", async () => {
     const owner = await createUser("COMMERCIAL", "owner", "Owner");
     await createProduct(1, "Produit A", "100.00");
     const order = await placeOrder(owner.id, [{ productId: 1, quantity: 1 }]);
     await claimOrder(order.id, owner.id);
 
-    expect(await cancelOrder(order.id, { id: owner.id, role: "COMMERCIAL" })).toEqual({
-      ok: false,
-      reason: "forbidden",
-    });
-    expect((await getOrderById(order.id))?.status).toBe("PREPARING");
+    const result = await cancelOrder(order.id, { id: owner.id, role: "COMMERCIAL" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.order.status).toBe("CANCELLED");
   });
 
-  it("lets an admin cancel CONFIRMED, PREPARING and READY orders", async () => {
+  it("lets an admin cancel orders in every non-cancelled status", async () => {
     const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
 
-    for (const status of ["CONFIRMED", "PREPARING", "READY"] as const) {
+    for (const status of ["PENDING", "CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED"] as const) {
       const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
-      if (status === "PREPARING" || status === "READY") {
+      if (status === "PENDING") {
+        await setStatus(order.id, "PENDING");
+      } else if (status === "PREPARING" || status === "READY") {
         await claimOrder(order.id, commercial.id);
-      }
-      if (status === "READY") {
-        await markOrderReady(order.id, commercial.id);
+        if (status === "READY") await markOrderReady(order.id, commercial.id);
+      } else {
+        await setStatus(order.id, status);
       }
 
       const result = await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" });
@@ -630,24 +632,27 @@ describe("cancellation permissions", () => {
     }
   });
 
-  it("refuses to cancel an already shipped or cancelled order", async () => {
+  it("refuses to cancel an already cancelled order (terminal), but allows cancelling SHIPPED", async () => {
     const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
     const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
 
+    // First cancel succeeds
     expect((await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" })).ok).toBe(true);
+    // Second cancel on CANCELLED is terminal
     expect(await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" })).toEqual({
       ok: false,
       reason: "conflict",
     });
 
+    // SHIPPED orders CAN be cancelled (no automatic restock)
     const shipped = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
     await setStatus(shipped.id, "SHIPPED");
-    expect(await cancelOrder(shipped.id, { id: admin.id, role: "SUPERADMIN" })).toEqual({
-      ok: false,
-      reason: "conflict",
-    });
+    const shippedResult = await cancelOrder(shipped.id, { id: admin.id, role: "SUPERADMIN" });
+    expect(shippedResult.ok).toBe(true);
+    if (!shippedResult.ok) return;
+    expect(shippedResult.order.status).toBe("CANCELLED");
   });
 
   it("returns not_found for an unknown order", async () => {
@@ -857,3 +862,303 @@ describe("order commercial ownership resolution and superadmin self-ownership", 
   });
 });
 
+
+describe("exchange workflow", () => {
+  it("exchanges a SHIPPED order: same ID, resets to PENDING, records audit, recalculates total", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "200.00");
+    await createProduct(2, "Produit B", "150.00");
+
+    const order = await placeOrder(commercial.id, [
+      { productId: 1, quantity: 2 },
+    ]);
+    const originalId = order.id;
+    await setStatus(order.id, "SHIPPED");
+
+    const result = await exchangeOrder(originalId, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 1 }],
+      replacementItems: [{ productId: 2, quantity: 1 }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Same order ID
+    expect(result.order.id).toBe(originalId);
+    // Reverted to PENDING
+    expect(result.order.status).toBe("PENDING");
+    // preparedById cleared
+    expect(result.order.preparedById).toBeNull();
+    // Items updated: 1× produit A retained + 1× produit B added
+    const items = result.order.items;
+    const lineA = items.find((item) => item.productId === 1);
+    const lineB = items.find((item) => item.productId === 2);
+    expect(lineA?.quantity).toBe(1);
+    expect(lineB?.quantity).toBe(1);
+    // Total recalculated: 200 + 150 = 350
+    expect(Number(result.order.totalAmount)).toBeCloseTo(350, 2);
+  });
+
+  it("exchanges a DELIVERED order successfully", async () => {
+    const manager = await createUser("ORDER_MANAGER", "manager", "Manager");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+    await setStatus(order.id, "DELIVERED");
+
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "ORDER_MANAGER" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.order.status).toBe("PENDING");
+    expect(result.order.id).toBe(order.id);
+  });
+
+  it("forbids COMMERCIAL role from exchanging", async () => {
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    const result = await exchangeOrder(order.id, { id: commercial.id, role: "COMMERCIAL" }, {
+      returnedItems: [],
+      replacementItems: [{ productId: 1, quantity: 1 }],
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("forbidden");
+  });
+
+  it("rejects exchange on PENDING, CONFIRMED, PREPARING, READY, CANCELLED orders", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    for (const status of ["PENDING", "CONFIRMED", "PREPARING", "READY", "CANCELLED"] as const) {
+      const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+      await setStatus(order.id, status);
+
+      const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+        returnedItems: [],
+        replacementItems: [{ productId: 1, quantity: 1 }],
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe("conflict");
+    }
+  });
+
+  it("rejects when returned quantity exceeds the order line quantity", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 5, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("conflict");
+  });
+
+  it("rejects replacement products that are out of stock or inactive", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+    await createProduct(2, "Produit B", "50.00", false); // isAvailable=false
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [],
+      replacementItems: [{ productId: 2, quantity: 1 }],
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("unavailable_products");
+    expect(result.productIds).toContain(2);
+  });
+
+  it("only restocks sellable returned units, not unsellable ones", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const stockBefore = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+    // placeOrder reserves 2 units from stock
+    const stockAfterOrder = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterOrder).toBe(stockBefore - 2);
+
+    await setStatus(order.id, "SHIPPED");
+
+    // Return 2 units, only 1 sellable
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 2, sellableQuantity: 1 }],
+      replacementItems: [],
+    });
+
+    expect(result.ok).toBe(true);
+    const stockAfterExchange = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    // Only 1 sellable unit returned to stock
+    expect(stockAfterExchange).toBe(stockAfterOrder + 1);
+  });
+
+  it("reserves replacement stock and rolls back atomically on conflict", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+    // Produit B: only 1 in stock
+    await db.orm.public.Product.create({
+      id: 2,
+      reference: 2,
+      name: "Produit B",
+      price: "150.00",
+      isAvailable: true,
+      stockQuantity: 1,
+    });
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    // Request 2 of Produit B when only 1 is available → should fail
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [],
+      replacementItems: [{ productId: 2, quantity: 2 }],
+    });
+
+    expect(result.ok).toBe(false);
+    // Order unchanged
+    const unchanged = await getOrderById(order.id);
+    expect(unchanged?.status).toBe("SHIPPED");
+    // B stock unchanged
+    const bStock = (await db.orm.public.Product.first({ id: 2 }))!.stockQuantity;
+    expect(bStock).toBe(1);
+  });
+
+  it("records an immutable exchange event and exchange history includes snapshots", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+    await createProduct(2, "Produit B", "200.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 1 }],
+      replacementItems: [{ productId: 2, quantity: 1 }],
+    });
+
+    const refreshed = await getOrderById(order.id);
+    expect(refreshed?.exchanges).toHaveLength(1);
+    const exchange = refreshed!.exchanges![0];
+    expect(exchange.previousStatus).toBe("SHIPPED");
+    expect(exchange.nextStatus).toBe("PENDING");
+    expect(exchange.actorId).toBe(manager.id);
+    expect(Number(exchange.previousTotalAmount)).toBeCloseTo(200, 2);
+    expect(exchange.returnedItems).toHaveLength(1);
+    expect(exchange.returnedItems[0].returnedQuantity).toBe(1);
+    expect(exchange.returnedItems[0].sellableQuantity).toBe(1);
+    expect(exchange.replacementItems).toHaveLength(1);
+    expect(exchange.replacementItems[0].productId).toBe(2);
+  });
+
+  it("supports repeated exchanges: each is auditable, order remains reusable", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 3 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    // First exchange: return 1
+    const ex1 = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+    expect(ex1.ok).toBe(true);
+
+    // Advance to SHIPPED again
+    await setStatus(order.id, "SHIPPED");
+
+    // Second exchange: return 1 more
+    const ex2 = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+    expect(ex2.ok).toBe(true);
+
+    const refreshed = await getOrderById(order.id);
+    // Two exchange events
+    expect(refreshed?.exchanges).toHaveLength(2);
+    // 1 unit remaining
+    const lineA = refreshed!.items.find((item) => item.productId === 1);
+    expect(lineA?.quantity).toBe(1);
+  });
+
+  it("requires explicit PENDING → CONFIRMED before exchange can proceed through workflow", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
+    await setStatus(order.id, "SHIPPED");
+
+    const result = await exchangeOrder(order.id, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.order.status).toBe("PENDING");
+
+    // Cannot claim/prepare while still PENDING
+    const claimResult = await claimOrder(order.id, manager.id);
+    expect(claimResult.ok).toBe(false);
+
+    // After explicit confirmation, preparation becomes possible
+    const confirmResult = await confirmOrder(order.id, manager.id);
+    expect(confirmResult.ok).toBe(true);
+    const claimAfterConfirm = await claimOrder(order.id, manager.id);
+    expect(claimAfterConfirm.ok).toBe(true);
+  });
+
+  it("returns not_found for an unknown order", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const result = await exchangeOrder(999999, { id: manager.id, role: "SUPERADMIN" }, {
+      returnedItems: [],
+      replacementItems: [{ productId: 1, quantity: 1 }],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe("not_found");
+  });
+
+  it("cancellation of SHIPPED/DELIVERED does not restock items", async () => {
+    const manager = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00");
+
+    const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 2 }]);
+    const stockAfterOrder = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+
+    await setStatus(order.id, "SHIPPED");
+    await cancelOrder(order.id, { id: manager.id, role: "SUPERADMIN" });
+
+    // Stock must not change after cancelling a shipped order
+    const stockAfterCancel = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterCancel).toBe(stockAfterOrder);
+  });
+});

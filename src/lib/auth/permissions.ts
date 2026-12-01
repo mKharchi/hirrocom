@@ -7,6 +7,7 @@ const PRODUCT_MANAGERS = roleSet("SUPERADMIN", "PRODUCT_MANAGER");
 const ORDER_CREATORS = roleSet("SUPERADMIN", "ORDER_MANAGER", "COMMERCIAL");
 const ORDER_MANAGERS = roleSet("SUPERADMIN", "ORDER_MANAGER", "STOCK_MANAGER");
 const ORDER_CANCELLERS = ORDER_MANAGERS;
+const EXCHANGE_MANAGERS = roleSet("SUPERADMIN", "ORDER_MANAGER");
 const BULK_SHIPPERS = ORDER_MANAGERS;
 const ALL_ORDERS_READERS = ORDER_MANAGERS;
 const ORDER_EXPORTERS = roleSet("SUPERADMIN", "ORDER_MANAGER");
@@ -50,6 +51,10 @@ export function canReadAllOrders(user: SafeUser) {
 
 export function canCancelOrders(user: SafeUser) {
   return hasRole(user, ORDER_CANCELLERS);
+}
+
+export function canExchangeOrders(user: SafeUser) {
+  return hasRole(user, EXCHANGE_MANAGERS);
 }
 
 export function canBulkShipOrders(user: SafeUser) {

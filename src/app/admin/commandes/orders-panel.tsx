@@ -8,15 +8,16 @@ import type { SafeUser, UserRole } from "@/lib/auth/types";
 import {
   formatOrderAmount,
 } from "@/lib/orders/cart";
-import type { SafeOrder } from "@/lib/orders/types";
+import type { SafeOrder, SafeOrderExchange } from "@/lib/orders/types";
 import { buildOrderListQueryFn } from "@/lib/query/orders";
 import { orderKeys } from "@/lib/query/keys";
 import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
 import { getAlgiersDayBoundary } from "@/lib/orders/date";
 
-type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
+type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges"> & {
   createdAt: string;
   updatedAt: string;
+  exchanges?: Array<Omit<SafeOrderExchange, "createdAt"> & { createdAt: string | Date }>;
 };
 
 type RawOrder = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
@@ -41,6 +42,27 @@ type ConfirmState =
   | { kind: "prepare"; order: OrderView }
   | { kind: "ready"; order: OrderView }
   | { kind: "ship-ready" };
+
+// --- Exchange form types ---
+
+type ReturnLineForm = {
+  productId: number;
+  productName: string;
+  currentQuantity: number;
+  returnedQuantity: number;
+  sellableQuantity: number;
+};
+
+type ReplacementLineForm = {
+  productId: string; // string while typing
+  quantity: number;
+};
+
+type ExchangeFormState = {
+  order: OrderView;
+  returnLines: ReturnLineForm[];
+  replacementLines: ReplacementLineForm[];
+};
 
 const EMPTY_FILTERS: OrderFilters = {
   status: "",
@@ -98,7 +120,6 @@ function normalizeOrder(raw: RawOrder): OrderView {
     updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : String(raw.updatedAt),
   };
 }
-
 function extractShipped(payload: unknown): { ids: number[]; count: number | null } {
   const record = asRecord(payload);
   if (!record) return { ids: [], count: null };
@@ -184,6 +205,11 @@ export function AdminOrdersPanel({
   const [confirmationNotes, setConfirmationNotes] = useState("");
   const [bulkSummary, setBulkSummary] = useState("");
   const [exporting, setExporting] = useState(false);
+
+  // Exchange modal state
+  const [exchangeForm, setExchangeForm] = useState<ExchangeFormState | null>(null);
+  const [exchangePending, setExchangePending] = useState(false);
+  const [exchangeError, setExchangeError] = useState("");
 
   // Order creation form state
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -404,6 +430,69 @@ export function AdminOrdersPanel({
     window.setTimeout(() => setExporting(false), 1500);
   }
 
+  function openExchangeForm(order: OrderView) {
+    setDetailOrder(null);
+    setExchangeError("");
+    setExchangeForm({
+      order,
+      returnLines: order.items.map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        currentQuantity: item.quantity,
+        returnedQuantity: 0,
+        sellableQuantity: 0,
+      })),
+      replacementLines: [],
+    });
+  }
+
+  async function runExchange() {
+    if (!exchangeForm) return;
+    setExchangePending(true);
+    setExchangeError("");
+    try {
+      const returnedItems = exchangeForm.returnLines
+        .filter((line) => line.returnedQuantity > 0)
+        .map((line) => ({
+          productId: line.productId,
+          quantity: line.returnedQuantity,
+          sellableQuantity: line.sellableQuantity,
+        }));
+      const replacementItems = exchangeForm.replacementLines
+        .filter((line) => line.productId !== "" && line.quantity > 0)
+        .map((line) => ({
+          productId: Number(line.productId),
+          quantity: line.quantity,
+        }));
+
+      const response = await fetch(`/api/v1/orders/${exchangeForm.order.id}/exchange`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnedItems, replacementItems }),
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const rec = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+        const err = rec.error && typeof rec.error === "object" ? rec.error as Record<string, unknown> : {};
+        const message = typeof err.message === "string" && err.message.trim()
+          ? err.message
+          : "L'échange n'a pas pu être enregistré.";
+        setExchangeError(message);
+        if (response.status === 409) await refreshBothSections();
+        return;
+      }
+      const orderId = exchangeForm.order.id;
+      setExchangeForm(null);
+      setBulkSummary(`Commande #${orderId} échangée et repassée en attente.`);
+      await refreshBothSections();
+      router.refresh();
+    } catch {
+      setExchangeError("Une erreur inattendue est survenue.");
+    } finally {
+      setExchangePending(false);
+    }
+  }
+
   function askConfirm(state: ConfirmState) {
     setDetailOrder(null);
     setActionError("");
@@ -539,6 +628,16 @@ export function AdminOrdersPanel({
                 Annuler
               </button>
             ) : null}
+            {(order.status === "SHIPPED" || order.status === "DELIVERED") &&
+              (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+              <button
+                type="button"
+                style={{ ...smallButtonStyle, background: "#4034a8", color: "#fff" }}
+                onClick={() => openExchangeForm(order)}
+              >
+                Échanger
+              </button>
+            ) : null}
           </div>
         </td>
       </tr>
@@ -635,6 +734,17 @@ export function AdminOrdersPanel({
               onClick={() => askConfirm({ kind: "cancel", order })}
             >
               Annuler
+            </button>
+          ) : null}
+          {(order.status === "SHIPPED" || order.status === "DELIVERED") &&
+            (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+            <button
+              type="button"
+              className="table-card-btn"
+              style={{ background: "#4034a8", color: "#fff" }}
+              onClick={() => openExchangeForm(order)}
+            >
+              Échanger
             </button>
           ) : null}
         </div>
@@ -1091,6 +1201,62 @@ export function AdminOrdersPanel({
               </p>
             ) : null}
 
+            {/* Exchange history */}
+            {detailOrder.exchanges && detailOrder.exchanges.length > 0 ? (
+              <section style={{ marginTop: "1.5rem" }}>
+                <h3 style={{ marginBottom: ".75rem", fontSize: "1rem" }}>Historique des échanges</h3>
+                {detailOrder.exchanges.map((exchange: SafeOrderExchange) => (
+                  <div
+                    key={exchange.id}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      padding: "1rem",
+                      marginBottom: ".75rem",
+                      background: "#f9fafb",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem", marginBottom: ".6rem" }}>
+                      <span style={{ fontWeight: 700, fontSize: ".9rem" }}>
+                        {STATUS_META[exchange.previousStatus].label} → {STATUS_META[exchange.nextStatus].label}
+                      </span>
+                      <span className="muted" style={{ fontSize: ".82rem" }}>
+                        {formatDateTime(exchange.createdAt instanceof Date ? exchange.createdAt.toISOString() : String(exchange.createdAt))}
+                        {exchange.actor ? ` — ${exchange.actor.name}` : ""}
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".5rem .9rem", fontSize: ".85rem" }}>
+                      <div><span className="muted">Ancien total :</span> <strong>{formatMoney(exchange.previousTotalAmount)}</strong></div>
+                      <div><span className="muted">Nouveau total :</span> <strong>{formatMoney(exchange.newTotalAmount)}</strong></div>
+                    </div>
+                    {exchange.returnedItems.length > 0 ? (
+                      <div style={{ marginTop: ".5rem", fontSize: ".85rem" }}>
+                        <span className="muted">Retournés : </span>
+                        {exchange.returnedItems.map((item, i) => (
+                          <span key={i}>
+                            {item.productName} ×{item.returnedQuantity}
+                            {item.sellableQuantity > 0 ? ` (${item.sellableQuantity} vendable${item.sellableQuantity > 1 ? "s" : ""})` : " (non vendable)"}
+                            {i < exchange.returnedItems.length - 1 ? ", " : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {exchange.replacementItems.length > 0 ? (
+                      <div style={{ marginTop: ".35rem", fontSize: ".85rem" }}>
+                        <span className="muted">Remplacements : </span>
+                        {exchange.replacementItems.map((item, i) => (
+                          <span key={i}>
+                            {item.productName} ×{item.quantity}
+                            {i < exchange.replacementItems.length - 1 ? ", " : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </section>
+            ) : null}
+
             <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", marginTop: "1.3rem" }}>
               {detailOrder.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
                 <button type="button" onClick={() => askConfirm({ kind: "confirm", order: detailOrder })}>
@@ -1124,6 +1290,16 @@ export function AdminOrdersPanel({
                   onClick={() => askConfirm({ kind: "cancel", order: detailOrder })}
                 >
                   Annuler la commande
+                </button>
+              ) : null}
+              {(detailOrder.status === "SHIPPED" || detailOrder.status === "DELIVERED") &&
+                (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+                <button
+                  type="button"
+                  style={{ background: "#4034a8", color: "#fff" }}
+                  onClick={() => openExchangeForm(detailOrder)}
+                >
+                  Échanger la commande
                 </button>
               ) : null}
             </div>
@@ -1176,6 +1352,205 @@ export function AdminOrdersPanel({
                 disabled={actionPending}
               >
                 Retour
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Exchange Modal */}
+      {exchangeForm ? (
+        <div style={overlayStyle} role="presentation">
+          <div
+            style={{ ...modalStyle, maxWidth: "680px" }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exchange-modal-title"
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: "1.2rem" }}>
+              <div>
+                <h2 id="exchange-modal-title" style={{ marginBottom: ".2rem" }}>
+                  Échanger — Commande #{exchangeForm.order.id}
+                </h2>
+                <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>
+                  Statut actuel : {STATUS_META[exchangeForm.order.status].label}.
+                  Après échange, la commande repassera en « En attente » et devra être reconfirmée.
+                </p>
+              </div>
+            </div>
+
+            {/* Returns section */}
+            <section style={{ marginBottom: "1.5rem" }}>
+              <h3 style={{ fontSize: ".92rem", marginBottom: ".75rem" }}>Articles retournés</h3>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".87rem" }}>
+                  <thead>
+                    <tr>
+                      <th style={{ textAlign: "left", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Produit</th>
+                      <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>En commande</th>
+                      <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Qté retournée</th>
+                      <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Dont vendable</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {exchangeForm.returnLines.map((line, index) => (
+                      <tr key={line.productId}>
+                        <td style={{ padding: ".4rem .5rem" }}>{line.productName}</td>
+                        <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>{line.currentQuantity}</td>
+                        <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={line.currentQuantity}
+                            value={line.returnedQuantity}
+                            disabled={exchangePending}
+                            style={{ width: "60px", textAlign: "center" }}
+                            onChange={(event) => {
+                              const val = Math.max(0, Math.min(line.currentQuantity, Number(event.target.value)));
+                              setExchangeForm((prev) => {
+                                if (!prev) return prev;
+                                const next = [...prev.returnLines];
+                                next[index] = {
+                                  ...next[index],
+                                  returnedQuantity: val,
+                                  sellableQuantity: Math.min(next[index].sellableQuantity, val),
+                                };
+                                return { ...prev, returnLines: next };
+                              });
+                            }}
+                          />
+                        </td>
+                        <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={line.returnedQuantity}
+                            value={line.sellableQuantity}
+                            disabled={exchangePending || line.returnedQuantity === 0}
+                            style={{ width: "60px", textAlign: "center" }}
+                            onChange={(event) => {
+                              const val = Math.max(0, Math.min(line.returnedQuantity, Number(event.target.value)));
+                              setExchangeForm((prev) => {
+                                if (!prev) return prev;
+                                const next = [...prev.returnLines];
+                                next[index] = { ...next[index], sellableQuantity: val };
+                                return { ...prev, returnLines: next };
+                              });
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Replacements section */}
+            <section style={{ marginBottom: "1.5rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: ".75rem" }}>
+                <h3 style={{ fontSize: ".92rem", margin: 0 }}>Produits de remplacement</h3>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  style={{ padding: ".3rem .65rem", fontSize: ".82rem" }}
+                  disabled={exchangePending}
+                  onClick={() =>
+                    setExchangeForm((prev) =>
+                      prev
+                        ? { ...prev, replacementLines: [...prev.replacementLines, { productId: "", quantity: 1 }] }
+                        : prev
+                    )
+                  }
+                >
+                  + Ajouter un produit
+                </button>
+              </div>
+              {exchangeForm.replacementLines.length === 0 ? (
+                <p className="muted" style={{ fontSize: ".87rem", margin: 0 }}>Aucun produit de remplacement ajouté.</p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: ".5rem" }}>
+                  {exchangeForm.replacementLines.map((line, index) => (
+                    <div key={index} style={{ display: "flex", gap: ".5rem", alignItems: "center", flexWrap: "wrap" }}>
+                      <input
+                        type="number"
+                        placeholder="ID produit"
+                        value={line.productId}
+                        min={1}
+                        disabled={exchangePending}
+                        style={{ width: "100px" }}
+                        onChange={(event) => {
+                          const val = event.target.value;
+                          setExchangeForm((prev) => {
+                            if (!prev) return prev;
+                            const next = [...prev.replacementLines];
+                            next[index] = { ...next[index], productId: val };
+                            return { ...prev, replacementLines: next };
+                          });
+                        }}
+                      />
+                      <label style={{ fontSize: ".87rem" }}>
+                        Qté :
+                        <input
+                          type="number"
+                          min={1}
+                          value={line.quantity}
+                          disabled={exchangePending}
+                          style={{ width: "60px", marginLeft: ".35rem" }}
+                          onChange={(event) => {
+                            const val = Math.max(1, Number(event.target.value));
+                            setExchangeForm((prev) => {
+                              if (!prev) return prev;
+                              const next = [...prev.replacementLines];
+                              next[index] = { ...next[index], quantity: val };
+                              return { ...prev, replacementLines: next };
+                            });
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="button-secondary"
+                        style={{ padding: ".28rem .55rem", fontSize: ".8rem" }}
+                        disabled={exchangePending}
+                        onClick={() =>
+                          setExchangeForm((prev) => {
+                            if (!prev) return prev;
+                            const next = prev.replacementLines.filter((_, i) => i !== index);
+                            return { ...prev, replacementLines: next };
+                          })
+                        }
+                      >
+                        Supprimer
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {exchangeError ? (
+              <p className="form-error" role="alert" style={{ marginBottom: ".9rem" }}>
+                {exchangeError}
+              </p>
+            ) : null}
+
+            <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                style={{ background: "#4034a8", color: "#fff" }}
+                onClick={runExchange}
+                disabled={exchangePending}
+              >
+                {exchangePending ? "En cours…" : "Confirmer l'échange"}
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => setExchangeForm(null)}
+                disabled={exchangePending}
+              >
+                Annuler
               </button>
             </div>
           </div>

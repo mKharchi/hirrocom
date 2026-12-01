@@ -58,4 +58,6 @@ export const STATUS_META: Record<
   },
 };
 
-export const CANCELLABLE_STATUSES: OrderStatus[] = ["CONFIRMED", "PREPARING", "READY"];
+export const CANCELLABLE_STATUSES: OrderStatus[] = STATUS_ORDER.filter(
+  (status) => status !== "CANCELLED"
+);

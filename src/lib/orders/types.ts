@@ -24,6 +24,26 @@ export type SafeOrderUser = {
   username: string;
 };
 
+export type SafeOrderExchangeReturn = SafeOrderItem & {
+  returnedQuantity: number;
+  sellableQuantity: number;
+};
+
+export type SafeOrderExchange = {
+  id: number;
+  actorId: number;
+  actor: SafeOrderUser | null;
+  previousStatus: OrderStatus;
+  nextStatus: OrderStatus;
+  previousItems: SafeOrderItem[];
+  newItems: SafeOrderItem[];
+  returnedItems: SafeOrderExchangeReturn[];
+  replacementItems: SafeOrderItem[];
+  previousTotalAmount: string;
+  newTotalAmount: string;
+  createdAt: Date;
+};
+
 export type SafeOrder = {
   id: number;
   commercialId: number;
@@ -42,6 +62,7 @@ export type SafeOrder = {
   status: OrderStatus;
   notes: string | null;
   items: SafeOrderItem[];
+  exchanges?: SafeOrderExchange[];
   createdAt: Date;
   updatedAt: Date;
 };

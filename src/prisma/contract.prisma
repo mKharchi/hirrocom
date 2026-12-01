@@ -39,6 +39,7 @@ model User {
   orders          Order[]              @relation("CommercialOrders")
   ordersPrepared  Order[]              @relation("OrderPreparer")
   statusActions   OrderStatusHistory[] @relation("StatusActor")
+  exchanges       OrderExchange[]      @relation("ExchangeActor")
   sessions        Session[]            @relation("UserSessions")
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
@@ -103,6 +104,7 @@ model Order {
   notes           String?
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
+  exchanges       OrderExchange[]
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 
@@ -137,6 +139,25 @@ model OrderStatusHistory {
   previousStatus OrderStatus
   nextStatus     OrderStatus
   createdAt      DateTime    @default(now()) @onCreate(now())
+
+  @@index([orderId, createdAt])
+}
+
+model OrderExchange {
+  id                 Int         @id @default(autoincrement())
+  orderId            Int
+  order              Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorId            Int
+  actor              User        @relation("ExchangeActor", fields: [actorId], references: [id])
+  previousStatus     OrderStatus
+  nextStatus         OrderStatus
+  previousItems      String
+  newItems           String
+  returnedItems      String
+  replacementItems   String
+  previousTotalAmount NumericString(10, 2)
+  newTotalAmount     NumericString(10, 2)
+  createdAt          DateTime    @default(now()) @onCreate(now())
 
   @@index([orderId, createdAt])
 }

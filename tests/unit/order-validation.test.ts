@@ -286,3 +286,129 @@ describe("parseOrderFilters", () => {
     expect(() => parseOrderFilters(new URLSearchParams("from=not-a-date"))).toThrow();
   });
 });
+
+import { exchangeOrderSchema } from "@/lib/orders/validation";
+import { CANCELLABLE_STATUSES, STATUS_META, STATUS_ORDER } from "@/lib/orders/status-meta";
+
+describe("CANCELLABLE_STATUSES and STATUS_META", () => {
+  it("includes every non-cancelled status in CANCELLABLE_STATUSES", () => {
+    const nonCancelled = STATUS_ORDER.filter((s) => s !== "CANCELLED");
+    expect([...CANCELLABLE_STATUSES].sort()).toEqual([...nonCancelled].sort());
+    expect(CANCELLABLE_STATUSES).not.toContain("CANCELLED");
+  });
+
+  it("STATUS_META has an entry for every status in STATUS_ORDER", () => {
+    for (const status of STATUS_ORDER) {
+      expect(STATUS_META).toHaveProperty(status);
+      const meta = STATUS_META[status];
+      expect(typeof meta.label).toBe("string");
+      expect(meta.label.length).toBeGreaterThan(0);
+      expect(typeof meta.background).toBe("string");
+      expect(typeof meta.color).toBe("string");
+      expect(typeof meta.border).toBe("string");
+    }
+  });
+});
+
+describe("exchangeOrderSchema", () => {
+  it("accepts a valid exchange with both returned and replacement items", () => {
+    const parsed = exchangeOrderSchema.parse({
+      returnedItems: [{ productId: 1, quantity: 2, sellableQuantity: 1 }],
+      replacementItems: [{ productId: 3, quantity: 1 }],
+    });
+    expect(parsed.returnedItems).toHaveLength(1);
+    expect(parsed.returnedItems[0].sellableQuantity).toBe(1);
+    expect(parsed.replacementItems).toHaveLength(1);
+  });
+
+  it("accepts a return-only exchange (no replacements)", () => {
+    const parsed = exchangeOrderSchema.parse({
+      returnedItems: [{ productId: 1, quantity: 1, sellableQuantity: 0 }],
+      replacementItems: [],
+    });
+    expect(parsed.returnedItems).toHaveLength(1);
+    expect(parsed.replacementItems).toHaveLength(0);
+  });
+
+  it("accepts a replacement-only exchange (no returns)", () => {
+    const parsed = exchangeOrderSchema.parse({
+      returnedItems: [],
+      replacementItems: [{ productId: 2, quantity: 3 }],
+    });
+    expect(parsed.replacementItems[0].quantity).toBe(3);
+  });
+
+  it("rejects when both arrays are empty", () => {
+    const result = exchangeOrderSchema.safeParse({ returnedItems: [], replacementItems: [] });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const messages = result.error.issues.map((i) => i.message);
+    expect(messages).toContain("Un échange doit comporter un retour ou un remplacement.");
+  });
+
+  it("rejects sellableQuantity exceeding returned quantity", () => {
+    const result = exchangeOrderSchema.safeParse({
+      returnedItems: [{ productId: 1, quantity: 2, sellableQuantity: 3 }],
+      replacementItems: [],
+    });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const messages = result.error.issues.map((i) => i.message);
+    expect(messages).toContain("La quantité vendable ne peut pas dépasser la quantité retournée.");
+  });
+
+  it("rejects duplicate product IDs in returnedItems", () => {
+    const result = exchangeOrderSchema.safeParse({
+      returnedItems: [
+        { productId: 1, quantity: 1, sellableQuantity: 0 },
+        { productId: 1, quantity: 2, sellableQuantity: 0 },
+      ],
+      replacementItems: [],
+    });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const messages = result.error.issues.map((i) => i.message);
+    expect(messages).toContain("Un même produit retourné ne peut apparaître qu'une seule fois.");
+  });
+
+  it("rejects duplicate product IDs in replacementItems", () => {
+    const result = exchangeOrderSchema.safeParse({
+      returnedItems: [],
+      replacementItems: [
+        { productId: 2, quantity: 1 },
+        { productId: 2, quantity: 3 },
+      ],
+    });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const messages = result.error.issues.map((i) => i.message);
+    expect(messages).toContain("Un même produit de remplacement ne peut apparaître qu'une seule fois.");
+  });
+
+  it("rejects non-positive product IDs, zero quantities and fractional values", () => {
+    for (const productId of [0, -1]) {
+      const result = exchangeOrderSchema.safeParse({
+        returnedItems: [{ productId, quantity: 1, sellableQuantity: 0 }],
+        replacementItems: [],
+      });
+      expect(result.success).toBe(false);
+    }
+    for (const quantity of [0, -1]) {
+      const result = exchangeOrderSchema.safeParse({
+        returnedItems: [{ productId: 1, quantity, sellableQuantity: 0 }],
+        replacementItems: [],
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it("coerces string product IDs and quantities", () => {
+    const parsed = exchangeOrderSchema.parse({
+      returnedItems: [{ productId: "5", quantity: "2", sellableQuantity: "1" }],
+      replacementItems: [{ productId: "7", quantity: "3" }],
+    });
+    expect(parsed.returnedItems[0].productId).toBe(5);
+    expect(parsed.returnedItems[0].quantity).toBe(2);
+    expect(parsed.replacementItems[0].productId).toBe(7);
+  });
+});

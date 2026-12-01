@@ -1,9 +1,21 @@
 import { or } from "@prisma/orm-postgres/orm-client";
 import { db } from "@/prisma/db";
-import type { SafeOrder, SafeOrderItem, SafeOrderUser } from "./types";
-import { createOrderSchema, notesSchema, type CreateOrderInput } from "./validation";
+import type {
+  SafeOrder,
+  SafeOrderExchange,
+  SafeOrderExchangeReturn,
+  SafeOrderItem,
+  SafeOrderUser,
+} from "./types";
+import {
+  createOrderSchema,
+  exchangeOrderSchema,
+  notesSchema,
+  type CreateOrderInput,
+  type ExchangeOrderInput,
+} from "./validation";
 import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
-import { canCancelOrders } from "@/lib/auth/permissions";
+import { canCancelOrders, canExchangeOrders } from "@/lib/auth/permissions";
 import { getAlgiersDayBoundary } from "./date";
 
 type OrderRow = {
@@ -31,9 +43,38 @@ type OrderRow = {
     quantity: number;
     unitPrice: string;
   }[];
+  exchanges?: {
+    id: number;
+    actorId: number;
+    actor: (SafeOrderUser & { archivedUsername?: string | null }) | null;
+    previousStatus: SafeOrder["status"];
+    nextStatus: SafeOrder["status"];
+    previousItems: string;
+    newItems: string;
+    returnedItems: string;
+    replacementItems: string;
+    previousTotalAmount: string;
+    newTotalAmount: string;
+    createdAt: Date;
+  }[];
   createdAt: Date;
   updatedAt: Date;
 };
+
+function toSafeOrderItem(item: OrderRow["items"][number]): SafeOrderItem {
+  return {
+    id: item.id,
+    productId: item.productId,
+    productReference: item.productReference,
+    productName: item.productName,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+  };
+}
+
+function parseExchangeSnapshot<T>(value: string): T {
+  return JSON.parse(value) as T;
+}
 
 function toSafeOrder(order: OrderRow): SafeOrder {
   const displayUser = (user: OrderRow["commercial"]): SafeOrderUser | null =>
@@ -55,16 +96,27 @@ function toSafeOrder(order: OrderRow): SafeOrder {
     totalAmount: order.totalAmount,
     status: order.status,
     notes: order.notes,
-    items: order.items.map(
-      (item): SafeOrderItem => ({
-        id: item.id,
-        productId: item.productId,
-        productReference: item.productReference,
-        productName: item.productName,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-      })
-    ),
+    items: order.items.map(toSafeOrderItem),
+    ...(order.exchanges
+      ? {
+          exchanges: order.exchanges.map(
+            (exchange): SafeOrderExchange => ({
+              id: exchange.id,
+              actorId: exchange.actorId,
+              actor: displayUser(exchange.actor),
+              previousStatus: exchange.previousStatus,
+              nextStatus: exchange.nextStatus,
+              previousItems: parseExchangeSnapshot<SafeOrderItem[]>(exchange.previousItems),
+              newItems: parseExchangeSnapshot<SafeOrderItem[]>(exchange.newItems),
+              returnedItems: parseExchangeSnapshot<SafeOrderExchangeReturn[]>(exchange.returnedItems),
+              replacementItems: parseExchangeSnapshot<SafeOrderItem[]>(exchange.replacementItems),
+              previousTotalAmount: exchange.previousTotalAmount,
+              newTotalAmount: exchange.newTotalAmount,
+              createdAt: exchange.createdAt,
+            })
+          ),
+        }
+      : {}),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
@@ -74,13 +126,20 @@ function toSafeOrder(order: OrderRow): SafeOrder {
 // Using `any` for the fluent chain here keeps call sites simple; the
 // return value is always cast back to OrderRow through toSafeOrder.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function withOrderIncludes(query: any) {
-  return query
+function withOrderIncludes(query: any, includeExchanges = false) {
+  let result = query
     .include("commercial", (c: any) => c.select("id", "name", "username", "archivedUsername"))
     .include("preparedBy", (c: any) => c.select("id", "name", "username", "archivedUsername"))
     .include("items", (i: any) =>
       i.select("id", "productId", "productReference", "productName", "quantity", "unitPrice")
     );
+  if (includeExchanges) {
+    result = result.include("exchanges", (e: any) =>
+      e.orderBy((exchange: any) => exchange.createdAt.desc())
+        .include("actor", (actor: any) => actor.select("id", "name", "username", "archivedUsername"))
+    );
+  }
+  return result;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -252,6 +311,8 @@ export type ListOrdersOptions = {
   limit?: number;
   cursor?: number;
   bucket?: "today" | "earlier";
+  /** When true, each order includes its exchange history. */
+  includeExchanges?: boolean;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -306,7 +367,7 @@ export async function listOrders(options: ListOrdersOptions = {}) {
     options.limit && options.limit > 0 ? Math.min(options.limit, 100) : 25;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let query = withOrderIncludes(db.orm.public.Order).orderBy((o: any) =>
+  let query = withOrderIncludes(db.orm.public.Order, options.includeExchanges ?? false).orderBy((o: any) =>
     o.createdAt.desc()
   );
   query = applyOrderFilters(query, options);
@@ -345,7 +406,7 @@ export async function listOrdersForExport(
 }
 
 export async function getOrderById(id: number): Promise<SafeOrder | null> {
-  const order = await withOrderIncludes(db.orm.public.Order.where({ id })).first();
+  const order = await withOrderIncludes(db.orm.public.Order.where({ id }), true).first();
   return order ? toSafeOrder(order as OrderRow) : null;
 }
 
@@ -464,8 +525,8 @@ export async function markOrderReady(
 }
 
 /**
- * Cancel an order. Managers (canCancelOrders) may cancel CONFIRMED, PREPARING, or READY.
- * Commercials may only cancel CONFIRMED orders they own.
+ * Cancel any non-terminal order. Managers may cancel every order; commercials
+ * may cancel only orders they own. Stock is released only before shipment.
  */
 export async function cancelOrder(
   orderId: number,
@@ -474,29 +535,237 @@ export async function cancelOrder(
   return db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
     if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (existing.status === "CANCELLED") return { ok: false as const, reason: "conflict" as const };
+
     const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
-    if (!isManager) {
-      if (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id || existing.status !== "CONFIRMED") {
-        return { ok: false as const, reason: "forbidden" as const };
-      }
-    } else if (!(["CONFIRMED", "PREPARING", "READY"] as SafeOrder["status"][]).includes(existing.status)) {
-      return { ok: false as const, reason: "conflict" as const };
+    if (!isManager && (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id)) {
+      return { ok: false as const, reason: "forbidden" as const };
     }
-    const count = await tx.orm.public.Order.where({ id: orderId }).where((o) => o.status.eq(existing.status)).updateAndCount({ status: "CANCELLED" });
+
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq(existing.status))
+      .updateAndCount({ status: "CANCELLED" });
     if (count === 0) return { ok: false as const, reason: "conflict" as const };
-    const items = await tx.orm.public.OrderItem.where({ orderId }).all();
-    for (const item of items) {
-      await tx.execute(tx.raw.sql`
-        UPDATE "public"."Product"
-        SET "stockQuantity" = "stockQuantity" + ${item.quantity},
-            "isAvailable" = CASE WHEN "stockQuantity" = 0 THEN true ELSE "isAvailable" END
-        WHERE "id" = ${item.productId} AND "archivedAt" IS NULL
-      `.affectedCount().build());
+
+    if (["PENDING", "CONFIRMED", "PREPARING", "READY"].includes(existing.status)) {
+      const items = await tx.orm.public.OrderItem.where({ orderId }).all();
+      for (const item of items) {
+        await tx.execute(tx.raw.sql`
+          UPDATE "public"."Product"
+          SET "stockQuantity" = "stockQuantity" + ${item.quantity},
+              "isAvailable" = CASE WHEN "stockQuantity" = 0 THEN true ELSE "isAvailable" END
+          WHERE "id" = ${item.productId} AND "archivedAt" IS NULL
+        `.affectedCount().build());
+      }
     }
-    await tx.orm.public.OrderStatusHistory.create({ orderId, actorId: actor.id, previousStatus: existing.status, nextStatus: "CANCELLED" });
+
+    await tx.orm.public.OrderStatusHistory.create({
+      orderId,
+      actorId: actor.id,
+      previousStatus: existing.status,
+      nextStatus: "CANCELLED",
+    });
     const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
     return { ok: true as const, order: toSafeOrder(order as OrderRow) };
   });
+}
+
+class ExchangeStockConflict extends Error {}
+
+type ExchangeResult =
+  | { ok: true; order: SafeOrder }
+  | { ok: false; reason: "not_found" | "conflict" | "forbidden" | "unavailable_products"; productIds?: number[] };
+
+/**
+ * Replaces returned quantities on an already shipped/delivered order while
+ * retaining its identity, owner, and original creation date. All inventory,
+ * item, status, and audit mutations commit together.
+ */
+export async function exchangeOrder(
+  orderId: number,
+  actor: Actor,
+  input: ExchangeOrderInput
+): Promise<ExchangeResult> {
+  const parsed = exchangeOrderSchema.parse(input);
+  if (!canExchangeOrders({ id: actor.id, name: "", username: "", role: actor.role })) {
+    return { ok: false, reason: "forbidden" };
+  }
+
+  try {
+    return await db.transaction(async (tx) => {
+      const existing = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
+      if (!existing) return { ok: false as const, reason: "not_found" as const };
+      const order = existing as OrderRow;
+      if (order.status !== "SHIPPED" && order.status !== "DELIVERED") {
+        return { ok: false as const, reason: "conflict" as const };
+      }
+
+      const currentItems = order.items.map(toSafeOrderItem);
+      const currentByProductId = new Map(currentItems.map((item) => [item.productId, item]));
+      for (const returned of parsed.returnedItems) {
+        const current = currentByProductId.get(returned.productId);
+        if (!current || returned.quantity > current.quantity) {
+          return { ok: false as const, reason: "conflict" as const };
+        }
+      }
+
+      const replacementProductIds = parsed.replacementItems.map((item) => item.productId);
+      const products = replacementProductIds.length > 0
+        ? await tx.orm.public.Product.where((p) => p.id.in(replacementProductIds)).all()
+        : [];
+      const productsById = new Map(products.map((product) => [product.id, product]));
+      const unavailable = parsed.replacementItems
+        .filter((item) => {
+          const product = productsById.get(item.productId);
+          return !product || product.archivedAt !== null || !product.isAvailable || product.stockQuantity < item.quantity;
+        })
+        .map((item) => item.productId);
+      if (unavailable.length > 0) {
+        return { ok: false as const, reason: "unavailable_products" as const, productIds: unavailable };
+      }
+
+      const returnedByProductId = new Map(parsed.returnedItems.map((item) => [item.productId, item]));
+      const nextByProductId = new Map<number, SafeOrderItem>();
+      for (const current of currentItems) {
+        const returned = returnedByProductId.get(current.productId);
+        const quantity = current.quantity - (returned?.quantity ?? 0);
+        if (quantity > 0) nextByProductId.set(current.productId, { ...current, quantity });
+      }
+
+      const replacementSnapshots: SafeOrderItem[] = [];
+      for (const replacement of parsed.replacementItems) {
+        const product = productsById.get(replacement.productId)!;
+        const retained = nextByProductId.get(product.id);
+        if (retained) {
+          // The schema permits one line per product. Preserve the retained line's
+          // snapshot and accumulate a replacement of the same product into it.
+          retained.quantity += replacement.quantity;
+          replacementSnapshots.push({ ...retained, quantity: replacement.quantity });
+        } else {
+          const snapshot: SafeOrderItem = {
+            id: 0,
+            productId: product.id,
+            productReference: product.reference,
+            productName: product.name,
+            quantity: replacement.quantity,
+            unitPrice: product.price,
+          };
+          nextByProductId.set(product.id, snapshot);
+          replacementSnapshots.push({ ...snapshot });
+        }
+      }
+
+      const nextItems = [...nextByProductId.values()];
+      const subtotalCentimes = nextItems.reduce(
+        (sum, item) => sum + Math.round(Number(item.unitPrice) * 100) * item.quantity,
+        0
+      );
+      const subtotal = subtotalCentimes / 100;
+      let reductionAmount = 0;
+      if (order.reductionType === "PERCENTAGE" && order.reductionValue !== null) {
+        reductionAmount = Math.round(subtotalCentimes * (Math.min(100, Math.max(0, Number(order.reductionValue))) / 100)) / 100;
+      } else if (order.reductionType === "FIXED" && order.reductionValue !== null) {
+        reductionAmount = Math.min(subtotal, Math.max(0, Number(order.reductionValue)));
+      }
+      reductionAmount = Math.min(subtotal, Math.max(0, reductionAmount));
+      const totalAmount = Math.max(0, subtotal - reductionAmount);
+
+      for (const replacement of parsed.replacementItems) {
+        const result = await tx.execute(tx.raw.sql`
+          UPDATE "public"."Product"
+          SET "stockQuantity" = "stockQuantity" - ${replacement.quantity},
+              "isAvailable" = CASE WHEN "stockQuantity" - ${replacement.quantity} = 0 THEN false ELSE "isAvailable" END
+          WHERE "id" = ${replacement.productId}
+            AND "archivedAt" IS NULL
+            AND "isAvailable" = true
+            AND "stockQuantity" >= ${replacement.quantity}
+        `.affectedCount().build());
+        if (result.affectedRows !== 1) throw new ExchangeStockConflict();
+      }
+
+      for (const returned of parsed.returnedItems) {
+        if (returned.sellableQuantity === 0) continue;
+        await tx.execute(tx.raw.sql`
+          UPDATE "public"."Product"
+          SET "stockQuantity" = "stockQuantity" + ${returned.sellableQuantity},
+              "isAvailable" = CASE WHEN "stockQuantity" = 0 THEN true ELSE "isAvailable" END
+          WHERE "id" = ${returned.productId} AND "archivedAt" IS NULL
+        `.affectedCount().build());
+      }
+
+      const statusUpdated = await tx.orm.public.Order.where({ id: orderId })
+        .where((candidate) => candidate.status.eq(order.status))
+        .updateAndCount({
+          status: "PENDING",
+          preparedById: null,
+          subtotalAmount: subtotal.toFixed(2),
+          reductionAmount: reductionAmount.toFixed(2),
+          totalAmount: totalAmount.toFixed(2),
+        });
+      if (statusUpdated === 0) throw new ExchangeStockConflict();
+
+      await tx.orm.public.OrderItem.where({ orderId }).delete();
+      for (const item of nextItems) {
+        await tx.orm.public.OrderItem.create({
+          orderId,
+          productId: item.productId,
+          productReference: item.productReference,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        });
+      }
+
+      const returnedSnapshots: SafeOrderExchangeReturn[] = parsed.returnedItems.map((returned) => {
+        const current = currentByProductId.get(returned.productId)!;
+        return {
+          ...current,
+          quantity: returned.quantity,
+          returnedQuantity: returned.quantity,
+          sellableQuantity: returned.sellableQuantity,
+        };
+      });
+      const serializeItems = (items: SafeOrderItem[]) => JSON.stringify(items.map((item) => ({
+        productId: item.productId,
+        productReference: item.productReference,
+        productName: item.productName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })));
+      await tx.orm.public.OrderExchange.create({
+        orderId,
+        actorId: actor.id,
+        previousStatus: order.status,
+        nextStatus: "PENDING",
+        previousItems: serializeItems(currentItems),
+        newItems: serializeItems(nextItems),
+        returnedItems: JSON.stringify(returnedSnapshots.map((item) => ({
+          productId: item.productId,
+          productReference: item.productReference,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          returnedQuantity: item.returnedQuantity,
+          sellableQuantity: item.sellableQuantity,
+        }))),
+        replacementItems: serializeItems(replacementSnapshots),
+        previousTotalAmount: order.totalAmount,
+        newTotalAmount: totalAmount.toFixed(2),
+      });
+      await tx.orm.public.OrderStatusHistory.create({
+        orderId,
+        actorId: actor.id,
+        previousStatus: order.status,
+        nextStatus: "PENDING",
+      });
+
+      const updated = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId }), true).first();
+      return { ok: true as const, order: toSafeOrder(updated as OrderRow) };
+    });
+  } catch (error) {
+    if (error instanceof ExchangeStockConflict) return { ok: false, reason: "conflict" };
+    throw error;
+  }
 }
 
 export async function shipOrder(orderId: number, actorId?: number): Promise<TransitionResult> {

@@ -11,7 +11,10 @@ export default async function CommercialOrdersPage() {
   if (!user) redirect("/connexion");
   if (user.role !== "COMMERCIAL") redirect(homePathFor(user.role));
 
-  const own = await listOrders({ commercialId: user.id, limit: 100 });
+  const [today, earlier] = await Promise.all([
+    listOrders({ commercialId: user.id, bucket: "today", limit: 50, includeExchanges: true }),
+    listOrders({ commercialId: user.id, bucket: "earlier", limit: 50, includeExchanges: true }),
+  ]);
 
   return (
     <div className="app-shell commercial-app-shell">
@@ -23,7 +26,9 @@ export default async function CommercialOrdersPage() {
 
       <OrdersPanel
         currentUserId={user.id}
-        initialOrders={own.data.map(toClientOrder)}
+        initialTodayOrders={today.data.map(toClientOrder)}
+        initialEarlierOrders={earlier.data.map(toClientOrder)}
+        initialEarlierNextCursor={earlier.nextCursor}
       />
       </main>
     </div>

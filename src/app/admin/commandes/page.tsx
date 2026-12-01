@@ -17,8 +17,8 @@ export default async function AdminOrdersPage() {
   if (!canManageOrders(user)) redirect(homePathFor(user.role));
 
   const [todayOrders, earlierOrders, owners] = await Promise.all([
-    listOrders({ bucket: "today", limit: 50 }),
-    listOrders({ bucket: "earlier", limit: 50 }),
+    listOrders({ bucket: "today", limit: 50, includeExchanges: true }),
+    listOrders({ bucket: "earlier", limit: 50, includeExchanges: true }),
     listOrderOwnerCandidates(),
   ]);
   const commercials = owners.filter((item) => item.role === "COMMERCIAL");

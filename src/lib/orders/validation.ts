@@ -91,6 +91,30 @@ export const createOrderSchema = z
 
 export type CreateOrderInput = z.input<typeof createOrderSchema>;
 
+const exchangeReturnItem = z.object({
+  productId: z.coerce.number().int().positive(),
+  quantity: z.coerce.number().int().positive(),
+  sellableQuantity: z.coerce.number().int().min(0),
+}).refine((item) => item.sellableQuantity <= item.quantity, {
+  message: "La quantité vendable ne peut pas dépasser la quantité retournée.",
+  path: ["sellableQuantity"],
+});
+
+export const exchangeOrderSchema = z.object({
+  returnedItems: z.array(exchangeReturnItem).max(100).refine(
+    (items) => new Set(items.map((item) => item.productId)).size === items.length,
+    "Un même produit retourné ne peut apparaître qu'une seule fois."
+  ),
+  replacementItems: z.array(orderItem).max(100).refine(
+    (items) => new Set(items.map((item) => item.productId)).size === items.length,
+    "Un même produit de remplacement ne peut apparaître qu'une seule fois."
+  ),
+}).refine((data) => data.returnedItems.length > 0 || data.replacementItems.length > 0, {
+  message: "Un échange doit comporter un retour ou un remplacement.",
+});
+
+export type ExchangeOrderInput = z.input<typeof exchangeOrderSchema>;
+
 const isoDate = z
   .string()
   .trim()

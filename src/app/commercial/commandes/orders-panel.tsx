@@ -1,8 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { orderListQueryOptions } from "@/lib/query/orders";
+import { useRouter } from "next/navigation";
+import { CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
+import { buildOrderListQueryFn } from "@/lib/query/orders";
+import { orderKeys } from "@/lib/query/keys";
 import {
   ORDER_STATUS_BADGES,
   ORDER_STATUS_LABELS,
@@ -15,472 +18,160 @@ import {
   toClientOrder,
   type ClientOrder,
 } from "../order-ui";
-import { getAlgiersDayBoundary } from "@/lib/orders/date";
 
-export function OrdersPanel({
-  currentUserId,
-  initialOrders,
-}: {
-  currentUserId: number;
-  initialOrders: ClientOrder[];
-}) {
-  const ordersQuery = useQuery(
-    orderListQueryOptions(
-      currentUserId,
-      "COMMERCIAL",
-      { limit: 100 },
-      { data: initialOrders, nextCursor: null }
-    )
-  );
-  const orders = (ordersQuery.data?.data ?? initialOrders).map(toClientOrder);
-  const [selected, setSelected] = useState<ClientOrder | null>(null);
-  const refreshMessage = ordersQuery.isFetching
-    ? "Actualisation des commandes…"
-    : ordersQuery.dataUpdatedAt
-      ? `Dernière mise à jour : ${new Date(ordersQuery.dataUpdatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-      : "";
+const PAGE_SIZE = 50;
 
-  const boundary = getAlgiersDayBoundary();
-  const todayOrders = useMemo(
-    () => orders
-      .filter((order) => new Date(order.createdAt) >= boundary)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [orders, boundary]
-  );
-  const earlierOrders = useMemo(
-    () => orders
-      .filter((order) => new Date(order.createdAt) < boundary)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [orders, boundary]
-  );
+function readErrorMessage(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== "object") return fallback;
+  const error = (payload as { error?: { message?: unknown } }).error;
+  return typeof error?.message === "string" && error.message.trim() ? error.message : fallback;
+}
 
-  const selectedFinancials = selected ? orderFinancials(selected) : null;
+function isCancellable(order: ClientOrder) {
+  return CANCELLABLE_STATUSES.includes(order.status);
+}
 
-  if (orders.length === 0) {
-    return (
-      <section className="card">
-        <p className="muted" style={{ padding: "2rem", textAlign: "center" }}>
-          Aucune commande trouvée.
-        </p>
-        {ordersQuery.isError ? (
-          <p className="form-error" role="alert">
-            Impossible d’actualiser les commandes : {ordersQuery.error.message}
-          </p>
-        ) : null}
-        {refreshMessage ? <p className="muted" role="status">{refreshMessage}</p> : null}
-      </section>
-    );
-  }
+function hasExchange(order: ClientOrder) {
+  return (order.exchanges?.length ?? 0) > 0;
+}
 
+function ExchangeHistory({ order }: { order: ClientOrder }) {
+  if (!order.exchanges?.length) return null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}>
-      {ordersQuery.isError ? (
-        <p className="form-error" role="alert">
-          Impossible d’actualiser les commandes : {ordersQuery.error.message}
-        </p>
-      ) : null}
-      {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
-      {todayOrders.length > 0 ? (
-        <section className="card">
-          <h2 style={{ marginBottom: "1rem" }}>
-            Commandes d’aujourd’hui{" "}
-            <span className="badge badge-info">{todayOrders.length}</span>
-          </h2>
-          <div className="responsive-table-container">
-            <div className="table-desktop-view table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>N°</th>
-                    <th>Client</th>
-                    <th>Montant</th>
-                    <th>Statut</th>
-                    <th>Date</th>
-                    <th>Détail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {todayOrders.map((order) => (
-                    <tr key={order.id}>
-                      <td>
-                        <strong>#{order.id}</strong>
-                        {order.notes ? (
-                          <div className="muted" style={{ fontSize: ".78rem", maxWidth: "16rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                            {order.notes}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
-                        <strong>{order.customerName}</strong>
-                        <br />
-                        <span className="muted" style={{ fontSize: "0.8rem" }}>
-                          {order.wilaya} — {order.commune}
-                        </span>
-                      </td>
-                      <td><strong style={{ color: "var(--brand)" }}>{formatPrice(order.totalAmount)}</strong></td>
-                      <td>
-                        <span className={ORDER_STATUS_BADGES[order.status]}>
-                          {ORDER_STATUS_LABELS[order.status]}
-                        </span>
-                      </td>
-                      <td>{formatDate(order.createdAt)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="button-secondary button-small"
-                          onClick={() => setSelected(order)}
-                        >
-                          Détail
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+    <section style={{ marginTop: "1.25rem" }}>
+      <h3 style={{ marginBottom: ".75rem" }}>Historique des échanges</h3>
+      {order.exchanges.map((exchange) => (
+        <article key={exchange.id} className="card" style={{ padding: "1rem", marginBottom: ".75rem" }}>
+          <strong>{formatDateTime(exchange.createdAt)}</strong>
+          <span className="muted"> — {ORDER_STATUS_LABELS[exchange.previousStatus]} → {ORDER_STATUS_LABELS[exchange.nextStatus]}</span>
+          <dl className="detail-list" style={{ marginTop: ".7rem" }}>
+            <div><dt>Ancien total</dt><dd>{formatPrice(exchange.previousTotalAmount)}</dd></div>
+            <div><dt>Nouveau total</dt><dd>{formatPrice(exchange.newTotalAmount)}</dd></div>
+            <div>
+              <dt>Retours</dt>
+              <dd>{exchange.returnedItems.length ? exchange.returnedItems.map((item) => `${item.productName} ×${item.returnedQuantity} (${item.sellableQuantity} vendable${item.sellableQuantity > 1 ? "s" : ""})`).join(", ") : "Aucun"}</dd>
             </div>
-            <div className="table-cards-view">
-              {todayOrders.map((order) => (
-                <article key={order.id} className="table-card">
-                  <div className="table-card-header">
-                    <div className="table-card-title-group">
-                      <span className="table-card-id">#{order.id}</span>
-                      <h3 className="table-card-title">{order.customerName}</h3>
-                      {order.notes ? (
-                        <span className="muted" style={{ fontSize: ".8rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                          {order.notes}
-                        </span>
-                      ) : null}
-                      <span className="muted" style={{ fontSize: "0.82rem" }}>
-                        {order.wilaya} — {order.commune}
-                      </span>
-                    </div>
-                    <span className={ORDER_STATUS_BADGES[order.status]}>
-                      {ORDER_STATUS_LABELS[order.status]}
-                    </span>
-                  </div>
-                  <div className="table-card-grid">
-                    <div className="table-card-field">
-                      <span className="table-card-label">Montant</span>
-                      <span className="table-card-value table-card-price">
-                        {formatPrice(order.totalAmount)}
-                      </span>
-                    </div>
-                    <div className="table-card-field">
-                      <span className="table-card-label">Date</span>
-                      <span className="table-card-value">{formatDate(order.createdAt)}</span>
-                    </div>
-                  </div>
-                  <div className="table-card-actions">
-                    <button
-                      type="button"
-                      className="button-secondary table-card-btn"
-                      onClick={() => setSelected(order)}
-                    >
-                      Détail
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+            <div><dt>Remplacements</dt><dd>{exchange.replacementItems.length ? exchange.replacementItems.map((item) => `${item.productName} ×${item.quantity}`).join(", ") : "Aucun"}</dd></div>
+          </dl>
+        </article>
+      ))}
+    </section>
+  );
+}
 
-      {earlierOrders.length > 0 ? (
-        <details className="card" style={{ cursor: "pointer" }}>
-          <summary
-            style={{
-              fontWeight: 750,
-              fontSize: "1.05rem",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              outline: "none",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-              <span>Commandes antérieures</span>
-              <span className="badge badge-muted">{earlierOrders.length}</span>
-            </div>
-            <span className="muted" style={{ fontSize: "0.82rem", fontWeight: "normal" }}>
-              (Expédiées, livrées et annulées — cliquer pour déplier)
-            </span>
-          </summary>
-          <div className="responsive-table-container" style={{ marginTop: "1rem" }}>
-            <div className="table-desktop-view table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>N°</th>
-                    <th>Client</th>
-                    <th>Montant</th>
-                    <th>Statut</th>
-                    <th>Date</th>
-                    <th>Détail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {earlierOrders.map((order) => (
-                    <tr key={order.id}>
-                      <td>
-                        <strong>#{order.id}</strong>
-                        {order.notes ? (
-                          <div className="muted" style={{ fontSize: ".78rem", maxWidth: "16rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                            {order.notes}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
-                        {order.customerName}
-                        <br />
-                        <span className="muted" style={{ fontSize: "0.8rem" }}>
-                          {order.wilaya} — {order.commune}
-                        </span>
-                      </td>
-                      <td>{formatPrice(order.totalAmount)}</td>
-                      <td>
-                        <span className={ORDER_STATUS_BADGES[order.status]}>
-                          {ORDER_STATUS_LABELS[order.status]}
-                        </span>
-                      </td>
-                      <td>{formatDate(order.createdAt)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="button-secondary button-small"
-                          onClick={() => setSelected(order)}
-                        >
-                          Détail
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="table-cards-view">
-              {earlierOrders.map((order) => (
-                <article key={order.id} className="table-card">
-                  <div className="table-card-header">
-                    <div className="table-card-title-group">
-                      <span className="table-card-id">#{order.id}</span>
-                      <h3 className="table-card-title">{order.customerName}</h3>
-                      {order.notes ? (
-                        <span className="muted" style={{ fontSize: ".8rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                          {order.notes}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className={ORDER_STATUS_BADGES[order.status]}>
-                      {ORDER_STATUS_LABELS[order.status]}
-                    </span>
-                  </div>
-                  <div className="table-card-grid">
-                    <div className="table-card-field">
-                      <span className="table-card-label">Montant</span>
-                      <span className="table-card-value table-card-price">
-                        {formatPrice(order.totalAmount)}
-                      </span>
-                    </div>
-                    <div className="table-card-field">
-                      <span className="table-card-label">Date</span>
-                      <span className="table-card-value">{formatDate(order.createdAt)}</span>
-                    </div>
-                  </div>
-                  <div className="table-card-actions">
-                    <button
-                      type="button"
-                      className="button-secondary table-card-btn"
-                      onClick={() => setSelected(order)}
-                    >
-                      Détail
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </details>
-      ) : null}
-
-      {/* Detail Modal (read-only for commercial) */}
-      {selected ? (
-        <div
-          role="presentation"
-          onClick={() => setSelected(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(17, 24, 39, 0.72)",
-            backdropFilter: "blur(3px)",
-            WebkitBackdropFilter: "blur(3px)",
-            display: "grid",
-            placeItems: "center",
-            padding: "1.25rem",
-            zIndex: 100,
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#ffffff",
-              borderRadius: "16px",
-              border: "1px solid var(--border)",
-              width: "min(100%, 650px)",
-              maxHeight: "88vh",
-              overflowY: "auto",
-              padding: "1.75rem",
-              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.45)",
-              position: "relative",
-              zIndex: 101,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                gap: "1rem",
-                borderBottom: "1px solid var(--border)",
-                paddingBottom: "1rem",
-              }}
-            >
-              <div>
-                <p className="eyebrow" style={{ margin: 0 }}>
-                  Détail de la commande #{selected.id}
-                </p>
-                <h2 id="order-modal-title" style={{ margin: "0.25rem 0 0.35rem", fontSize: "1.35rem" }}>
-                  {selected.customerName}
-                </h2>
-                <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-                  Créée le {formatDateTime(selected.createdAt)}
-                </p>
-              </div>
-              <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
-                <span className={ORDER_STATUS_BADGES[selected.status]}>
-                  {ORDER_STATUS_LABELS[selected.status]}
-                </span>
-                <button
-                  type="button"
-                  className="button-secondary"
-                  style={{ width: "2.1rem", height: "2.1rem", padding: 0, display: "grid", placeItems: "center", borderRadius: "50%", fontSize: "0.9rem" }}
-                  onClick={() => setSelected(null)}
-                  aria-label="Fermer le détail"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <dl className="detail-list" style={{ marginTop: "1.2rem" }}>
-              <div>
-                <dt>Notes / remarques</dt>
-                <dd style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                  {selected.notes || "Aucune remarque."}
-                </dd>
-              </div>
-              <div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div>
-              <div><dt>Wilaya</dt><dd>{selected.wilaya}</dd></div>
-              <div><dt>Commune</dt><dd>{selected.commune}</dd></div>
-              <div>
-                <dt>Commercial</dt>
-                <dd>
-                  {selected.commercial?.name ?? "—"}
-                  {selected.commercialId === currentUserId ? " (vous)" : ""}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="responsive-table-container" style={{ marginTop: "1rem" }}>
-              <div className="table-desktop-view table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.items.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          {item.productName}
-                          <span className="muted" style={{ display: "block", fontSize: "0.75rem" }}>#{item.productReference}</span>
-                        </td>
-                        <td>{item.quantity}</td>
-                        <td>{formatPrice(item.unitPrice)}</td>
-                        <td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-cards-view" aria-label="Produits de la commande">
-                {selected.items.length > 0 ? (
-                  selected.items.map((item) => (
-                    <article key={item.id} className="table-card">
-                      <div className="table-card-header">
-                        <div className="table-card-title-group">
-                          <h3 className="table-card-title">{item.productName}</h3>
-                          <span className="muted" style={{ fontSize: "0.75rem" }}>
-                            Produit #{item.productReference}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="table-card-grid">
-                        <div className="table-card-field">
-                          <span className="table-card-label">Quantité</span>
-                          <span className="table-card-value">{item.quantity}</span>
-                        </div>
-                        <div className="table-card-field">
-                          <span className="table-card-label">Prix unitaire</span>
-                          <span className="table-card-value">{formatPrice(item.unitPrice)}</span>
-                        </div>
-                        <div className="table-card-field">
-                          <span className="table-card-label">Sous-total</span>
-                          <span className="table-card-value table-card-price">
-                            {formatPrice(lineTotal(item.unitPrice, item.quantity))}
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  ))
-                ) : (
-                  <p className="muted">Aucun produit dans cette commande.</p>
-                )}
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gap: "0.35rem", marginTop: "1.2rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
-                <span className="muted">Sous-total</span>
-                <span>{formatPrice(selectedFinancials?.subtotal ?? 0)}</span>
-              </div>
-              {selectedFinancials?.hasReduction ? (
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
-                  <span className="muted">
-                    {formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)}
-                  </span>
-                  <span>− {formatPrice(selectedFinancials.reductionAmount)}</span>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="cart-total" style={{ marginTop: "0.75rem" }}>
-              <span>Total à payer</span>
-              <span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span>
-            </div>
-
-            <div className="actions-row" style={{ marginTop: "1.4rem", justifyContent: "flex-end" }}>
-              <button type="button" className="button-secondary" onClick={() => setSelected(null)}>
-                Fermer
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+function OrderActions({ order, onDetail, onCancel }: {
+  order: ClientOrder;
+  onDetail: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="table-card-actions" style={{ justifyContent: "flex-end" }}>
+      <button type="button" className="button-secondary button-small" onClick={onDetail}>Détail</button>
+      {isCancellable(order) ? <button type="button" className="button-danger button-small" onClick={onCancel}>Annuler</button> : null}
     </div>
   );
+}
+
+function OrderSection({ title, orders, emptyText, onDetail, onCancel }: {
+  title: string;
+  orders: ClientOrder[];
+  emptyText: string;
+  onDetail: (order: ClientOrder) => void;
+  onCancel: (order: ClientOrder) => void;
+}) {
+  return (
+    <section className="card">
+      <h2 style={{ marginBottom: "1rem" }}>{title} <span className="badge badge-info">{orders.length}</span></h2>
+      {orders.length === 0 ? <p className="muted" style={{ margin: 0 }}>{emptyText}</p> : (
+        <div className="responsive-table-container">
+          <div className="table-desktop-view table-wrap">
+            <table>
+              <thead><tr><th>N°</th><th>Client</th><th>Montant</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead>
+              <tbody>{orders.map((order) => (
+                <tr key={order.id}>
+                  <td><strong>#{order.id}</strong>{hasExchange(order) && order.status === "PENDING" ? <span className="badge badge-warning" style={{ display: "block", marginTop: ".3rem" }}>À reconfirmer</span> : null}</td>
+                  <td><strong>{order.customerName}</strong><br /><span className="muted">{order.wilaya} — {order.commune}</span></td>
+                  <td><strong>{formatPrice(order.totalAmount)}</strong></td>
+                  <td><span className={ORDER_STATUS_BADGES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</span></td>
+                  <td>{formatDate(order.createdAt)}</td>
+                  <td><OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} /></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="table-cards-view">{orders.map((order) => (
+            <article key={order.id} className="table-card">
+              <div className="table-card-header"><div className="table-card-title-group"><span className="table-card-id">#{order.id}</span><h3 className="table-card-title">{order.customerName}</h3><span className="muted">{order.wilaya} — {order.commune}</span>{hasExchange(order) && order.status === "PENDING" ? <span className="badge badge-warning">À reconfirmer</span> : null}</div><span className={ORDER_STATUS_BADGES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</span></div>
+              <div className="table-card-grid"><div className="table-card-field"><span className="table-card-label">Montant</span><span className="table-card-value table-card-price">{formatPrice(order.totalAmount)}</span></div><div className="table-card-field"><span className="table-card-label">Date</span><span className="table-card-value">{formatDate(order.createdAt)}</span></div></div>
+              <OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} />
+            </article>
+          ))}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierOrders, initialEarlierNextCursor }: {
+  currentUserId: number;
+  initialTodayOrders: ClientOrder[];
+  initialEarlierOrders: ClientOrder[];
+  initialEarlierNextCursor: number | null;
+}) {
+  const router = useRouter();
+  const [selected, setSelected] = useState<ClientOrder | null>(null);
+  const [cancelCandidate, setCancelCandidate] = useState<ClientOrder | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState("");
+
+  const todayQuery = useInfiniteQuery({
+    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", { limit: PAGE_SIZE, bucket: "today" }),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn({ limit: PAGE_SIZE, bucket: "today" }, pageParam)(),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    initialData: { pages: [{ data: initialTodayOrders, nextCursor: null }], pageParams: [undefined as number | undefined] },
+    staleTime: 30_000, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnReconnect: true,
+  });
+  const earlierQuery = useInfiniteQuery({
+    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", { limit: PAGE_SIZE, bucket: "earlier" }),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn({ limit: PAGE_SIZE, bucket: "earlier" }, pageParam)(),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    initialData: { pages: [{ data: initialEarlierOrders, nextCursor: initialEarlierNextCursor }], pageParams: [undefined as number | undefined] },
+    staleTime: 30_000, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnReconnect: true,
+  });
+
+  const todayOrders = useMemo(() => (todayQuery.data?.pages.flatMap((page) => page.data) ?? []).map(toClientOrder).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [todayQuery.data]);
+  const earlierOrders = useMemo(() => (earlierQuery.data?.pages.flatMap((page) => page.data) ?? []).map(toClientOrder).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [earlierQuery.data]);
+  const refreshMessage = todayQuery.isFetching || earlierQuery.isFetching ? "Actualisation des commandes…" : "";
+  const selectedFinancials = selected ? orderFinancials(selected) : null;
+
+  async function refreshBothSections() {
+    await Promise.all([todayQuery.refetch(), earlierQuery.refetch()]);
+  }
+  async function cancelOrder() {
+    if (!cancelCandidate) return;
+    setActionPending(true); setActionError("");
+    try {
+      const response = await fetch(`/api/v1/orders/${cancelCandidate.id}/cancel`, { method: "PATCH" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) { setActionError(readErrorMessage(payload, "La commande n’a pas pu être annulée.")); return; }
+      const id = cancelCandidate.id;
+      setCancelCandidate(null); setSelected(null);
+      await refreshBothSections(); router.refresh();
+      void id;
+    } catch { setActionError("Une erreur inattendue est survenue."); } finally { setActionPending(false); }
+  }
+
+  return <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+    {todayQuery.isError || earlierQuery.isError ? <p className="form-error" role="alert">Impossible d’actualiser les commandes.</p> : null}
+    {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
+    <OrderSection title="Commandes d’aujourd’hui" orders={todayOrders} emptyText="Aucune commande aujourd’hui." onDetail={setSelected} onCancel={setCancelCandidate} />
+    <OrderSection title="Commandes antérieures" orders={earlierOrders} emptyText="Aucune commande antérieure." onDetail={setSelected} onCancel={setCancelCandidate} />
+    {earlierQuery.hasNextPage ? <div className="actions-row"><button type="button" className="button-secondary" onClick={() => earlierQuery.fetchNextPage()} disabled={earlierQuery.isFetchingNextPage}>{earlierQuery.isFetchingNextPage ? "Chargement…" : "Charger plus"}</button></div> : null}
+
+    {cancelCandidate ? <div role="presentation" onClick={() => !actionPending && setCancelCandidate(null)} style={{ position: "fixed", inset: 0, background: "#17203399", display: "grid", placeItems: "center", padding: "1.5rem", zIndex: 40 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="card" style={{ maxWidth: "460px", width: "100%" }}><h2>Annuler la commande #{cancelCandidate.id} ?</h2><p className="muted">Cette action est définitive. Les articles d’une commande expédiée ou livrée ne seront pas remis automatiquement en stock.</p>{actionError ? <p className="form-error">{actionError}</p> : null}<div className="actions-row" style={{ justifyContent: "flex-end" }}><button type="button" className="button-secondary" disabled={actionPending} onClick={() => setCancelCandidate(null)}>Retour</button><button type="button" className="button-danger" disabled={actionPending} onClick={cancelOrder}>{actionPending ? "Annulation…" : "Annuler"}</button></div></div></div> : null}
+
+    {selected ? <div role="presentation" onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(17, 24, 39, 0.72)", display: "grid", placeItems: "center", padding: "1.25rem", zIndex: 100 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} style={{ background: "#fff", borderRadius: "16px", width: "min(100%, 650px)", maxHeight: "88vh", overflowY: "auto", padding: "1.75rem" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}><div><p className="eyebrow" style={{ margin: 0 }}>Détail de la commande #{selected.id}</p><h2 style={{ margin: ".25rem 0" }}>{selected.customerName}</h2><p className="muted" style={{ margin: 0 }}>Créée le {formatDateTime(selected.createdAt)}</p></div><span className={ORDER_STATUS_BADGES[selected.status]}>{ORDER_STATUS_LABELS[selected.status]}</span></div><dl className="detail-list" style={{ marginTop: "1rem" }}><div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div><div><dt>Adresse</dt><dd>{selected.wilaya} — {selected.commune}</dd></div><div><dt>Notes</dt><dd>{selected.notes || "Aucune remarque."}</dd></div></dl><div className="table-wrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>{selected.items.map((item) => <tr key={item.id}><td>{item.productName}</td><td>{item.quantity}</td><td>{formatPrice(item.unitPrice)}</td><td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td></tr>)}</tbody></table></div><div className="cart-total" style={{ marginTop: "1rem" }}><span>Total</span><span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span></div>{selectedFinancials?.hasReduction ? <p className="muted">{formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)} : − {formatPrice(selectedFinancials.reductionAmount)}</p> : null}<ExchangeHistory order={selected} /><div className="actions-row" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>{isCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelCandidate(selected)}>Annuler</button> : null}<button type="button" className="button-secondary" onClick={() => setSelected(null)}>Fermer</button></div></div></div> : null}
+  </div>;
 }
