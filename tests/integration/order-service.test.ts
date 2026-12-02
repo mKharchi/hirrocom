@@ -4,6 +4,7 @@ import { listOrderOwnerCandidates } from "@/lib/auth/service";
 import { AuthorizationError } from "@/lib/auth/types";
 import {
   cancelOrder,
+  cancelAfterShipment,
   confirmOrder,
   claimOrder,
   createOrder,
@@ -13,6 +14,7 @@ import {
   listOrders,
   listOrdersForExport,
   markOrderReady,
+  receiveReturn,
   resolveOrderCommercialId,
   shipAllReadyOrders,
   shipOrder,
@@ -49,16 +51,19 @@ async function createProduct(
   id: number,
   name: string,
   price: string,
-  isAvailable = true,
+  isAvailableOrStockQuantity: boolean | number = true,
   createdById?: number
 ) {
+  const isAvailable = typeof isAvailableOrStockQuantity === "boolean" ? isAvailableOrStockQuantity : true;
+  const stockQuantity = typeof isAvailableOrStockQuantity === "number" ? isAvailableOrStockQuantity : 100;
+
   return db.orm.public.Product.create({
     id,
     reference: id,
     name,
     price,
     isAvailable,
-    stockQuantity: 100,
+    stockQuantity,
     createdById,
   });
 }
@@ -609,20 +614,18 @@ describe("cancellation permissions", () => {
     expect(result.order.status).toBe("CANCELLED");
   });
 
-  it("lets an admin cancel orders in every non-cancelled status", async () => {
+  it("lets an admin cancel only pre-shipment statuses", async () => {
     const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
 
-    for (const status of ["PENDING", "CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED"] as const) {
+    for (const status of ["PENDING", "CONFIRMED", "PREPARING", "READY"] as const) {
       const order = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
       if (status === "PENDING") {
         await setStatus(order.id, "PENDING");
       } else if (status === "PREPARING" || status === "READY") {
         await claimOrder(order.id, commercial.id);
         if (status === "READY") await markOrderReady(order.id, commercial.id);
-      } else {
-        await setStatus(order.id, status);
       }
 
       const result = await cancelOrder(order.id, { id: admin.id, role: "SUPERADMIN" });
@@ -632,7 +635,7 @@ describe("cancellation permissions", () => {
     }
   });
 
-  it("refuses to cancel an already cancelled order (terminal), but allows cancelling SHIPPED", async () => {
+  it("refuses ordinary cancellation for terminal and post-shipment statuses", async () => {
     const admin = await createUser("SUPERADMIN", "admin", "Admin");
     const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
     await createProduct(1, "Produit A", "100.00");
@@ -646,13 +649,13 @@ describe("cancellation permissions", () => {
       reason: "conflict",
     });
 
-    // SHIPPED orders CAN be cancelled (no automatic restock)
+    // SHIPPED orders use the dedicated post-shipment cancellation flow.
     const shipped = await placeOrder(commercial.id, [{ productId: 1, quantity: 1 }]);
     await setStatus(shipped.id, "SHIPPED");
-    const shippedResult = await cancelOrder(shipped.id, { id: admin.id, role: "SUPERADMIN" });
-    expect(shippedResult.ok).toBe(true);
-    if (!shippedResult.ok) return;
-    expect(shippedResult.order.status).toBe("CANCELLED");
+    expect(await cancelOrder(shipped.id, { id: admin.id, role: "SUPERADMIN" })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
   });
 
   it("returns not_found for an unknown order", async () => {
@@ -1130,7 +1133,7 @@ describe("exchange workflow", () => {
     expect(claimResult.ok).toBe(false);
 
     // After explicit confirmation, preparation becomes possible
-    const confirmResult = await confirmOrder(order.id, manager.id);
+    const confirmResult = await confirmOrder(order.id, { id: manager.id, role: "SUPERADMIN" });
     expect(confirmResult.ok).toBe(true);
     const claimAfterConfirm = await claimOrder(order.id, manager.id);
     expect(claimAfterConfirm.ok).toBe(true);
@@ -1160,5 +1163,208 @@ describe("exchange workflow", () => {
     // Stock must not change after cancelling a shipped order
     const stockAfterCancel = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
     expect(stockAfterCancel).toBe(stockAfterOrder);
+  });
+});
+
+describe("carrier return workflow (iteration 10.5)", () => {
+  async function shipAnOrder(commercialId: number, productId: number, quantity = 2) {
+    const order = await placeOrder(commercialId, [{ productId, quantity }]);
+    await confirmOrder(order.id, { id: commercialId, role: "SUPERADMIN" });
+    await claimOrder(order.id, commercialId);
+    await markOrderReady(order.id, commercialId);
+    await shipOrder(order.id, commercialId);
+    return order;
+  }
+
+  it("full SHIPPED → CANCELLED_AFTER_SHIPMENT → RETURNED flow records both transitions and correct actors", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00", 10);
+    const order = await shipAnOrder(admin.id, 1, 2);
+
+    // Step 1: client cancels
+    const casResult = await cancelAfterShipment(order.id, { id: commercial.id, role: "COMMERCIAL" });
+    expect(casResult.ok).toBe(false); // owning commercial is admin.id, not commercial.id
+    expect((casResult as { reason: string }).reason).toBe("forbidden");
+
+    const casResult2 = await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+    expect(casResult2.ok).toBe(true);
+    if (!casResult2.ok) return;
+    expect(casResult2.order.status).toBe("CANCELLED_AFTER_SHIPMENT");
+    expect(casResult2.order.id).toBe(order.id);
+
+    // Step 2: carrier returns parcel
+    const rrResult = await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 1 }] }
+    );
+    expect(rrResult.ok).toBe(true);
+    if (!rrResult.ok) return;
+    expect(rrResult.order.status).toBe("RETURNED");
+    expect(rrResult.order.id).toBe(order.id);
+
+    // Original fields preserved
+    expect(rrResult.order.customerName).toBe(casResult2.order.customerName);
+    expect(rrResult.order.totalAmount).toBe(casResult2.order.totalAmount);
+    expect(rrResult.order.items).toHaveLength(1);
+  });
+
+  it("cancelAfterShipment does NOT release stock", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 10);
+    const stockBefore = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    const order = await shipAnOrder(admin.id, 1, 3);
+    const stockAfterShip = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterShip).toBe(stockBefore - 3);
+
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+    const stockAfterCAS = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterCAS).toBe(stockAfterShip); // unchanged
+  });
+
+  it("receiveReturn restocks only the sellable quantity", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 10);
+    const stockAfterCreate = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    const order = await shipAnOrder(admin.id, 1, 4);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+
+    const stockBeforeReturn = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 4, sellableQuantity: 2 }] }
+    );
+    const stockAfterReturn = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterReturn).toBe(stockBeforeReturn + 2); // only 2 sellable units restored
+    expect(stockAfterReturn).toBe(stockAfterCreate - 2); // net: 2 non-sellable lost
+  });
+
+  it("receiveReturn with 0 sellable does not restock anything", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 5);
+    const order = await shipAnOrder(admin.id, 1, 2);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+    const stockBefore = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+
+    await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 0 }] }
+    );
+    const stockAfter = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfter).toBe(stockBefore); // no change
+  });
+
+  it("receiveReturn does not restock archived products", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 5);
+    const order = await shipAnOrder(admin.id, 1, 2);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+
+    // Archive the product after the order was placed
+    await db.orm.public.Product.where({ id: 1 }).updateAll({ archivedAt: new Date() });
+    const stockBefore = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+
+    await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 2 }] }
+    );
+    const stockAfter = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfter).toBe(stockBefore); // archived product: no restock
+  });
+
+  it("duplicate receiveReturn returns conflict (409) and does not double-restock", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 10);
+    const order = await shipAnOrder(admin.id, 1, 2);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+
+    const first = await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 2 }] }
+    );
+    expect(first.ok).toBe(true);
+    const stockAfterFirst = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+
+    const second = await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 2 }] }
+    );
+    expect(second.ok).toBe(false);
+    expect((second as { reason: string }).reason).toBe("conflict");
+    const stockAfterSecond = (await db.orm.public.Product.first({ id: 1 }))!.stockQuantity;
+    expect(stockAfterSecond).toBe(stockAfterFirst); // no double-restock
+  });
+
+  it("cancelAfterShipment requires SHIPPED status (409 on other statuses)", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 5);
+    const order = await placeOrder(admin.id, [{ productId: 1, quantity: 1 }]);
+
+    // PENDING → not allowed
+    expect((await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" })).ok).toBe(false);
+
+    // After full flow: CANCELLED_AFTER_SHIPMENT → not allowed again
+    await confirmOrder(order.id, { id: admin.id, role: "SUPERADMIN" });
+    await claimOrder(order.id, admin.id);
+    await markOrderReady(order.id, admin.id);
+    await shipOrder(order.id, admin.id);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+    expect((await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" })).ok).toBe(false);
+  });
+
+  it("receiveReturn rejects invalid quantities exceeding ordered quantity", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    await createProduct(1, "Produit A", "100.00", 10);
+    const order = await shipAnOrder(admin.id, 1, 2);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+
+    const result = await receiveReturn(
+      order.id,
+      { id: admin.id, role: "SUPERADMIN" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 5, sellableQuantity: 1 }] } // 5 > 2 ordered
+    );
+    expect(result.ok).toBe(false);
+    expect((result as { reason: string }).reason).toBe("invalid_quantities");
+  });
+
+  it("COMMERCIAL cannot receive a return (forbidden)", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial = await createUser("COMMERCIAL", "commercial", "Commercial");
+    await createProduct(1, "Produit A", "100.00", 5);
+    const order = await shipAnOrder(admin.id, 1, 1);
+    await cancelAfterShipment(order.id, { id: admin.id, role: "SUPERADMIN" });
+
+    const result = await receiveReturn(
+      order.id,
+      { id: commercial.id, role: "COMMERCIAL" },
+      { returnedItems: [{ productId: 1, returnedQuantity: 1, sellableQuantity: 1 }] }
+    );
+    expect(result.ok).toBe(false);
+    expect((result as { reason: string }).reason).toBe("forbidden");
+  });
+
+  it("owning COMMERCIAL can record cancelAfterShipment but not for another commercial's order", async () => {
+    const admin = await createUser("SUPERADMIN", "admin", "Admin");
+    const commercial1 = await createUser("COMMERCIAL", "commercial1", "Commercial1");
+    const commercial2 = await createUser("COMMERCIAL", "commercial2", "Commercial2");
+    await createProduct(1, "Produit A", "100.00", 10);
+
+    const order = await placeOrder(commercial1.id, [{ productId: 1, quantity: 1 }]);
+    await confirmOrder(order.id, { id: admin.id, role: "SUPERADMIN" });
+    await claimOrder(order.id, admin.id);
+    await markOrderReady(order.id, admin.id);
+    await shipOrder(order.id, admin.id);
+
+    // commercial2 is not the owner and cannot record the client cancellation.
+    expect((await cancelAfterShipment(order.id, { id: commercial2.id, role: "COMMERCIAL" })).ok).toBe(false);
+
+    // The owning commercial can record the client cancellation.
+    expect((await cancelAfterShipment(order.id, { id: commercial1.id, role: "COMMERCIAL" })).ok).toBe(true);
   });
 });

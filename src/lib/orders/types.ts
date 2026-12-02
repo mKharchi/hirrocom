@@ -5,7 +5,9 @@ export type OrderStatus =
   | "READY"
   | "SHIPPED"
   | "DELIVERED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "CANCELLED_AFTER_SHIPMENT"
+  | "RETURNED";
 
 export type ReductionType = "PERCENTAGE" | "FIXED";
 
@@ -44,6 +46,33 @@ export type SafeOrderExchange = {
   createdAt: Date;
 };
 
+/** Exchange shape safe for JSON/client transport — `createdAt` is an ISO string. */
+export type SerializedOrderExchange = Omit<SafeOrderExchange, "createdAt"> & {
+  createdAt: string;
+};
+
+export type SafeCarrierReturnItem = {
+  productId: number;
+  productReference: number;
+  productName: string;
+  returnedQuantity: number;
+  sellableQuantity: number;
+};
+
+export type SafeOrderCarrierReturn = {
+  id: number;
+  actorId: number;
+  actor: SafeOrderUser | null;
+  returnedItems: SafeCarrierReturnItem[];
+  notes: string | null;
+  createdAt: Date;
+};
+
+/** Carrier-return shape safe for JSON transport — `createdAt` is an ISO string. */
+export type SerializedOrderCarrierReturn = Omit<SafeOrderCarrierReturn, "createdAt"> & {
+  createdAt: string;
+};
+
 export type SafeOrder = {
   id: number;
   commercialId: number;
@@ -63,6 +92,7 @@ export type SafeOrder = {
   notes: string | null;
   items: SafeOrderItem[];
   exchanges?: SafeOrderExchange[];
+  carrierReturns?: SafeOrderCarrierReturn[];
   createdAt: Date;
   updatedAt: Date;
 };

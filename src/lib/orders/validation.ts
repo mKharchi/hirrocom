@@ -115,6 +115,28 @@ export const exchangeOrderSchema = z.object({
 
 export type ExchangeOrderInput = z.input<typeof exchangeOrderSchema>;
 
+const carrierReturnItem = z.object({
+  productId: z.coerce.number().int().positive(),
+  returnedQuantity: z.coerce.number().int().min(0),
+  sellableQuantity: z.coerce.number().int().min(0),
+}).refine((item) => item.sellableQuantity <= item.returnedQuantity, {
+  message: "La quantité vendable ne peut pas dépasser la quantité retournée.",
+  path: ["sellableQuantity"],
+});
+
+export const receiveReturnSchema = z.object({
+  returnedItems: z.array(carrierReturnItem)
+    .min(1, "Au moins un article doit être déclaré au retour.")
+    .max(100)
+    .refine(
+      (items) => new Set(items.map((item) => item.productId)).size === items.length,
+      "Un même produit ne peut apparaître qu'une seule fois."
+    ),
+  notes: optionalNotesSchema,
+});
+
+export type ReceiveReturnInput = z.input<typeof receiveReturnSchema>;
+
 const isoDate = z
   .string()
   .trim()
@@ -126,7 +148,7 @@ const isoDate = z
 
 export const listOrdersQuerySchema = z.object({
   status: z
-    .enum(["PENDING", "CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED", "CANCELLED"])
+    .enum(["PENDING", "CONFIRMED", "PREPARING", "READY", "SHIPPED", "DELIVERED", "CANCELLED", "CANCELLED_AFTER_SHIPMENT", "RETURNED"])
     .optional(),
   commercialId: z.coerce.number().int().positive().optional(),
   preparedById: z.coerce.number().int().positive().optional(),

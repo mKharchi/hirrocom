@@ -291,10 +291,8 @@ import { exchangeOrderSchema } from "@/lib/orders/validation";
 import { CANCELLABLE_STATUSES, STATUS_META, STATUS_ORDER } from "@/lib/orders/status-meta";
 
 describe("CANCELLABLE_STATUSES and STATUS_META", () => {
-  it("includes every non-cancelled status in CANCELLABLE_STATUSES", () => {
-    const nonCancelled = STATUS_ORDER.filter((s) => s !== "CANCELLED");
-    expect([...CANCELLABLE_STATUSES].sort()).toEqual([...nonCancelled].sort());
-    expect(CANCELLABLE_STATUSES).not.toContain("CANCELLED");
+  it("includes only pre-shipment statuses in CANCELLABLE_STATUSES", () => {
+    expect([...CANCELLABLE_STATUSES].sort()).toEqual(["PENDING", "CONFIRMED", "PREPARING", "READY"].sort());
   });
 
   it("STATUS_META has an entry for every status in STATUS_ORDER", () => {
@@ -410,5 +408,83 @@ describe("exchangeOrderSchema", () => {
     expect(parsed.returnedItems[0].productId).toBe(5);
     expect(parsed.returnedItems[0].quantity).toBe(2);
     expect(parsed.replacementItems[0].productId).toBe(7);
+  });
+});
+
+import { receiveReturnSchema } from "@/lib/orders/validation";
+
+describe("CANCELLED_AFTER_SHIPMENT and RETURNED in status-meta", () => {
+  it("adds the two new statuses to STATUS_ORDER", () => {
+    expect(STATUS_ORDER).toContain("CANCELLED_AFTER_SHIPMENT");
+    expect(STATUS_ORDER).toContain("RETURNED");
+  });
+
+  it("STATUS_META has labels for the two new statuses", () => {
+    expect(STATUS_META.CANCELLED_AFTER_SHIPMENT.label).toBe("Annulée après expédition");
+    expect(STATUS_META.RETURNED.label).toBe("Retournée");
+  });
+
+  it("CANCELLABLE_STATUSES excludes shipped, delivered, cancelled, and returned statuses", () => {
+    expect(CANCELLABLE_STATUSES).not.toContain("SHIPPED");
+    expect(CANCELLABLE_STATUSES).not.toContain("DELIVERED");
+    expect(CANCELLABLE_STATUSES).not.toContain("CANCELLED");
+    expect(CANCELLABLE_STATUSES).not.toContain("CANCELLED_AFTER_SHIPMENT");
+    expect(CANCELLABLE_STATUSES).not.toContain("RETURNED");
+  });
+});
+
+describe("receiveReturnSchema", () => {
+  it("accepts valid input", () => {
+    const result = receiveReturnSchema.safeParse({
+      returnedItems: [
+        { productId: 1, returnedQuantity: 2, sellableQuantity: 1 },
+        { productId: 2, returnedQuantity: 3, sellableQuantity: 0 },
+      ],
+      notes: "Colis abîmé",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts input without notes", () => {
+    expect(receiveReturnSchema.safeParse({
+      returnedItems: [{ productId: 1, returnedQuantity: 1, sellableQuantity: 1 }],
+    }).success).toBe(true);
+  });
+
+  it("rejects empty returnedItems array", () => {
+    expect(receiveReturnSchema.safeParse({ returnedItems: [] }).success).toBe(false);
+  });
+
+  it("rejects sellableQuantity > returnedQuantity", () => {
+    const result = receiveReturnSchema.safeParse({
+      returnedItems: [{ productId: 1, returnedQuantity: 2, sellableQuantity: 3 }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects duplicate productIds", () => {
+    const result = receiveReturnSchema.safeParse({
+      returnedItems: [
+        { productId: 1, returnedQuantity: 1, sellableQuantity: 0 },
+        { productId: 1, returnedQuantity: 2, sellableQuantity: 1 },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("coerces string quantities", () => {
+    const result = receiveReturnSchema.safeParse({
+      returnedItems: [{ productId: "1", returnedQuantity: "3", sellableQuantity: "2" }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.returnedItems[0].sellableQuantity).toBe(2);
+    }
+  });
+
+  it("rejects negative quantities", () => {
+    expect(receiveReturnSchema.safeParse({
+      returnedItems: [{ productId: 1, returnedQuantity: -1, sellableQuantity: 0 }],
+    }).success).toBe(false);
   });
 });

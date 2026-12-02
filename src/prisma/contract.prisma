@@ -16,6 +16,8 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+  CANCELLED_AFTER_SHIPMENT
+  RETURNED
 }
 
 enum ReductionType {
@@ -40,6 +42,7 @@ model User {
   ordersPrepared  Order[]              @relation("OrderPreparer")
   statusActions   OrderStatusHistory[] @relation("StatusActor")
   exchanges       OrderExchange[]      @relation("ExchangeActor")
+  carrierReturns  OrderCarrierReturn[] @relation("CarrierReturnActor")
   sessions        Session[]            @relation("UserSessions")
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
@@ -105,6 +108,7 @@ model Order {
   items           OrderItem[]
   statusHistory   OrderStatusHistory[]
   exchanges       OrderExchange[]
+  carrierReturns  OrderCarrierReturn[]
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 
@@ -158,6 +162,19 @@ model OrderExchange {
   previousTotalAmount NumericString(10, 2)
   newTotalAmount     NumericString(10, 2)
   createdAt          DateTime    @default(now()) @onCreate(now())
+
+  @@index([orderId, createdAt])
+}
+
+model OrderCarrierReturn {
+  id             Int      @id @default(autoincrement())
+  orderId        Int
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorId        Int
+  actor          User     @relation("CarrierReturnActor", fields: [actorId], references: [id])
+  returnedItems  String
+  notes          String?
+  createdAt      DateTime @default(now()) @onCreate(now())
 
   @@index([orderId, createdAt])
 }

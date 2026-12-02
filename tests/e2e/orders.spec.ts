@@ -435,12 +435,12 @@ test.describe("order workflow API and manager order creation", () => {
       await expect(dialog).toBeHidden();
       await page.unroute("**/api/v1/orders");
 
-      const nadiaRow = page.locator("tbody tr", { hasText: "Nadia Mansouri" }).first();
-      await expect(nadiaRow).toBeVisible();
-      await expect(nadiaRow).toContainText("Administrateur");
-      await expect(nadiaRow).toContainText("500,00 DA");
+      const nadiaCard = page.locator(".admin-order-card", { hasText: "Nadia Mansouri" }).first();
+      await expect(nadiaCard).toBeVisible();
+      await expect(nadiaCard).toContainText("Administrateur");
+      await expect(nadiaCard).toContainText("500,00 DA");
 
-      await nadiaRow.getByRole("button", { name: "Détail" }).click();
+      await nadiaCard.getByRole("button", { name: "Détail" }).click();
       const detailDialog = page.getByRole("dialog", { name: /Commande #/ });
       await expect(detailDialog).toBeVisible();
       await expect(detailDialog).toContainText("Responsable");
@@ -515,6 +515,104 @@ test.describe("order workflow API and manager order creation", () => {
       await expect(smPage.getByRole("button", { name: "+ Nouvelle commande" })).toHaveCount(0);
     } finally {
       await smContext.close();
+    }
+  });
+
+  test("carrier-return workflow records client cancellation, inspection, and commercial read-only history", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const [commercialApi, adminApi, stockApi] = await Promise.all([
+      makeContext("commercial-a"),
+      makeContext("admin"),
+      makeContext("stock-manager"),
+    ]);
+
+    try {
+      const created = await commercialApi.post("/api/v1/orders", {
+        data: {
+          items: [{ productId: 7001, quantity: 3 }],
+          customerName: "Retour transporteur",
+          customerPhone: "0550 11 22 33",
+          wilaya: "Alger",
+          commune: "Bab Ezzouar",
+        },
+      });
+      expect(created.status()).toBe(201);
+      const order = (await created.json()).data as { id: number };
+
+      expect((await adminApi.patch(`/api/v1/orders/${order.id}/confirm`)).status()).toBe(200);
+      expect((await stockApi.patch(`/api/v1/orders/${order.id}/claim`)).status()).toBe(200);
+      expect((await stockApi.patch(`/api/v1/orders/${order.id}/ready`)).status()).toBe(200);
+      expect((await adminApi.patch(`/api/v1/orders/${order.id}/ship`)).status()).toBe(200);
+      const stockAfterShipment = (await db.orm.public.Product.first({ id: 7001 }))!.stockQuantity;
+
+      const commercialContext = await browser.newContext();
+      const commercialPage = await commercialContext.newPage();
+      try {
+        await loginInBrowser(commercialPage, "commercial-a");
+        await commercialPage.goto("/commercial/commandes");
+        const row = commercialPage.getByRole("row").filter({ hasText: `#${order.id}` });
+        await expect(row).toContainText("Expédiée");
+        await expect(row.getByRole("button", { name: "Annulation client" })).toBeVisible();
+        await expect(row.getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
+        await commercialPage.getByRole("button", { name: "Annulation client" }).first().click();
+        const confirmation = commercialPage.getByRole("dialog");
+        await expect(confirmation).toContainText(`Annulation client — Commande #${order.id}`);
+        await confirmation.getByRole("button", { name: "Enregistrer l’annulation client" }).click();
+        await expect(row).toContainText("Annulée après expédition");
+      } finally {
+        await commercialContext.close();
+      }
+
+      expect((await db.orm.public.Product.first({ id: 7001 }))!.stockQuantity).toBe(stockAfterShipment);
+
+      const adminContext = await browser.newContext();
+      const adminPage = await adminContext.newPage();
+      try {
+        await loginInBrowser(adminPage, "admin");
+        await adminPage.goto("/admin/commandes");
+        await adminPage.getByLabel("Filtrer par statut").selectOption("CANCELLED_AFTER_SHIPMENT");
+        const orderCard = adminPage.locator(".admin-order-card").filter({ hasText: `Commande #${order.id}` });
+        await expect(orderCard).toContainText("Annulée après expédition");
+        await orderCard.getByRole("button", { name: "Réceptionner" }).click();
+        const receipt = adminPage.getByRole("dialog", { name: new RegExp(`Réceptionner le retour.*${order.id}`) });
+        await receipt.getByLabel("Quantité reçue Café Arabica 250g").fill("3");
+        await receipt.getByLabel("Quantité vendable Café Arabica 250g").fill("1");
+        await receipt.getByLabel("Note interne (facultatif)").fill("Colis partiellement abîmé");
+        await receipt.getByRole("button", { name: "Vérifier et confirmer →" }).click();
+        await expect(receipt).toContainText("1 remis en stock");
+        await receipt.getByRole("button", { name: "Confirmer la réception" }).click();
+        await expect(orderCard).toContainText("Retournée");
+      } finally {
+        await adminContext.close();
+      }
+
+      expect((await db.orm.public.Product.first({ id: 7001 }))!.stockQuantity).toBe(stockAfterShipment + 1);
+      const duplicateReceipt = await adminApi.post(`/api/v1/orders/${order.id}/receive-return`, {
+        data: { returnedItems: [{ productId: 7001, returnedQuantity: 3, sellableQuantity: 1 }] },
+      });
+      expect(duplicateReceipt.status()).toBe(409);
+
+      const returnedCommercialContext = await browser.newContext();
+      const returnedCommercialPage = await returnedCommercialContext.newPage();
+      try {
+        await loginInBrowser(returnedCommercialPage, "commercial-a");
+        await returnedCommercialPage.goto("/commercial/commandes");
+        await returnedCommercialPage.getByLabel("Filtrer par statut").selectOption("RETURNED");
+        const row = returnedCommercialPage.getByRole("row").filter({ hasText: `#${order.id}` });
+        await expect(row).toContainText("Retournée");
+        await row.getByRole("button", { name: "Détail" }).click();
+        const detail = returnedCommercialPage.getByRole("dialog", { name: `Détail de la commande #${order.id}` });
+        await expect(detail).toContainText("Retours transporteur");
+        await expect(detail).toContainText("1 remis en stock");
+        await expect(detail).toContainText("Colis partiellement abîmé");
+        await expect(detail.getByRole("button", { name: /Réceptionner|Annulation client/ })).toHaveCount(0);
+      } finally {
+        await returnedCommercialContext.close();
+      }
+    } finally {
+      await commercialApi.dispose();
+      await adminApi.dispose();
+      await stockApi.dispose();
     }
   });
 

@@ -9,7 +9,6 @@ import {
   normalizeReductionAmountInput,
 } from "@/lib/orders/cart";
 import {
-  REDUCTION_TYPE_OPTIONS,
   computeReduction,
   formatPrice,
   formatReductionLabel,

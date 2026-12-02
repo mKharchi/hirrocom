@@ -1,4 +1,5 @@
-import type { OrderStatus, SafeOrder, SafeOrderExchange } from "@/lib/orders/types";
+import type { OrderStatus, SafeOrder, SafeOrderCarrierReturn, SafeOrderExchange, SerializedOrderCarrierReturn, SerializedOrderExchange } from "@/lib/orders/types";
+import type { OrderListItem } from "@/lib/query/orders";
 import {
   computeOrderReduction,
   formatReductionLabel,
@@ -19,12 +20,14 @@ export {
  * The reduction fields are optional on purpose: the API does not expose them
  * yet, so the UI keeps working until the backend starts returning them.
  */
-export type ClientOrderExchange = Omit<SafeOrderExchange, "createdAt"> & { createdAt: string };
+export type ClientOrderExchange = SerializedOrderExchange;
+export type ClientOrderCarrierReturn = SerializedOrderCarrierReturn;
 
-export type ClientOrder = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges"> & {
+export type ClientOrder = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges" | "carrierReturns"> & {
   createdAt: string;
   updatedAt: string;
   exchanges?: ClientOrderExchange[];
+  carrierReturns?: ClientOrderCarrierReturn[];
   subtotalAmount?: string | number | null;
   reductionType?: string | null;
   reductionValue?: string | number | null;
@@ -35,14 +38,22 @@ function toIso(value: string | Date): string {
   return typeof value === "string" ? new Date(value).toISOString() : value.toISOString();
 }
 
-export function toClientOrder(order: SafeOrder | ClientOrder): ClientOrder {
+function serializeExchange(exchange: SafeOrderExchange | SerializedOrderExchange): ClientOrderExchange {
+  return { ...exchange, createdAt: toIso(exchange.createdAt) };
+}
+
+function serializeCarrierReturn(cr: SafeOrderCarrierReturn | SerializedOrderCarrierReturn): ClientOrderCarrierReturn {
+  return { ...cr, createdAt: toIso(cr.createdAt) };
+}
+
+export function toClientOrder(order: SafeOrder | ClientOrder | OrderListItem): ClientOrder {
+  const raw = order as SafeOrder & { createdAt: string | Date; updatedAt: string | Date };
   return {
-    ...order,
-    ...(order.exchanges
-      ? { exchanges: order.exchanges.map((exchange) => ({ ...exchange, createdAt: toIso(exchange.createdAt) })) }
-      : {}),
-    createdAt: toIso(order.createdAt),
-    updatedAt: toIso(order.updatedAt),
+    ...raw,
+    exchanges: raw.exchanges ? raw.exchanges.map(serializeExchange) : undefined,
+    carrierReturns: raw.carrierReturns ? raw.carrierReturns.map(serializeCarrierReturn) : undefined,
+    createdAt: toIso(raw.createdAt),
+    updatedAt: toIso(raw.updatedAt),
   };
 }
 
@@ -54,6 +65,8 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   SHIPPED: "Expédiée",
   DELIVERED: "Livrée",
   CANCELLED: "Annulée",
+  CANCELLED_AFTER_SHIPMENT: "Annulée après expédition",
+  RETURNED: "Retournée",
 };
 
 export const ORDER_STATUS_BADGES: Record<OrderStatus, string> = {
@@ -64,6 +77,8 @@ export const ORDER_STATUS_BADGES: Record<OrderStatus, string> = {
   SHIPPED: "badge badge-muted",
   DELIVERED: "badge badge-success",
   CANCELLED: "badge badge-danger",
+  CANCELLED_AFTER_SHIPMENT: "badge badge-danger",
+  RETURNED: "badge badge-muted",
 };
 
 export const ORDER_STATUS_OPTIONS: { value: OrderStatus; label: string }[] = (

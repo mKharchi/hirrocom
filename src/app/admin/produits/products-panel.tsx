@@ -488,7 +488,7 @@ export function ProductsPanel({
               placeholder="Rechercher (nom ou référence)…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ margin: 0, padding: "0.45rem 0.7rem", width: "190px" }}
+              style={{ margin: 0, padding: "0.45rem 0.7rem", width: "48.5%" }}
               aria-label="Rechercher des produits"
             />
             <select

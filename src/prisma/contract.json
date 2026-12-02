@@ -12,6 +12,10 @@
       "model": "Order",
       "namespace": "public"
     },
+    "OrderCarrierReturn": {
+      "model": "OrderCarrierReturn",
+      "namespace": "public"
+    },
     "OrderExchange": {
       "model": "OrderExchange",
       "namespace": "public"
@@ -71,6 +75,14 @@
               {
                 "name": "CANCELLED",
                 "value": "CANCELLED"
+              },
+              {
+                "name": "CANCELLED_AFTER_SHIPMENT",
+                "value": "CANCELLED_AFTER_SHIPMENT"
+              },
+              {
+                "name": "RETURNED",
+                "value": "RETURNED"
               }
             ]
           },
@@ -347,6 +359,21 @@
               }
             },
             "relations": {
+              "carrierReturns": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "OrderCarrierReturn",
+                  "namespace": "public"
+                }
+              },
               "commercial": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -478,6 +505,113 @@
               },
               "namespaceId": "public",
               "table": "Order"
+            }
+          },
+          "OrderCarrierReturn": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "notes": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "orderId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "returnedItems": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "order": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "notes": {
+                  "column": "notes"
+                },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "returnedItems": {
+                  "column": "returnedItems"
+                }
+              },
+              "namespaceId": "public",
+              "table": "OrderCarrierReturn"
             }
           },
           "OrderExchange": {
@@ -1302,6 +1436,21 @@
               }
             },
             "relations": {
+              "carrierReturns": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "OrderCarrierReturn",
+                  "namespace": "public"
+                }
+              },
               "createdBy": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -1543,8 +1692,8 @@
                   "prefix": "Order_reductionType_check"
                 },
                 {
-                  "expression": "\"status\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "Order_status_check_d576a3d8",
+                  "expression": "\"status\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED')",
+                  "name": "Order_status_check_1d6cff6c",
                   "prefix": "Order_status_check"
                 }
               ],
@@ -1757,16 +1906,135 @@
               },
               "uniques": []
             },
+            "OrderCarrierReturn": {
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "notes": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "orderId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "returnedItems": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "OrderCarrierReturn_orderId_idx_d284871b"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrderCarrierReturn"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "OrderCarrierReturn_actorId_idx_a58f6b4b"
+                  },
+                  "source": {
+                    "columns": [
+                      "actorId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "OrderCarrierReturn"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actorId"
+                  ],
+                  "name": "OrderCarrierReturn_actorId_idx_a58f6b4b",
+                  "prefix": "OrderCarrierReturn_actorId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "orderId",
+                    "createdAt"
+                  ],
+                  "name": "OrderCarrierReturn_orderId_createdAt_idx_cf5e070a",
+                  "prefix": "OrderCarrierReturn_orderId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "orderId"
+                  ],
+                  "name": "OrderCarrierReturn_orderId_idx_d284871b",
+                  "prefix": "OrderCarrierReturn_orderId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "OrderExchange": {
               "checks": [
                 {
-                  "expression": "\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderExchange_nextStatus_check_c9cc4de8",
+                  "expression": "\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED')",
+                  "name": "OrderExchange_nextStatus_check_8700361f",
                   "prefix": "OrderExchange_nextStatus_check"
                 },
                 {
-                  "expression": "\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderExchange_previousStatus_check_e2723c07",
+                  "expression": "\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED')",
+                  "name": "OrderExchange_previousStatus_check_ea7ec9eb",
                   "prefix": "OrderExchange_previousStatus_check"
                 }
               ],
@@ -2080,13 +2348,13 @@
             "OrderStatusHistory": {
               "checks": [
                 {
-                  "expression": "\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderStatusHistory_nextStatus_check_c9cc4de8",
+                  "expression": "\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED')",
+                  "name": "OrderStatusHistory_nextStatus_check_8700361f",
                   "prefix": "OrderStatusHistory_nextStatus_check"
                 },
                 {
-                  "expression": "\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED')",
-                  "name": "OrderStatusHistory_previousStatus_check_e2723c07",
+                  "expression": "\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED')",
+                  "name": "OrderStatusHistory_previousStatus_check_ea7ec9eb",
                   "prefix": "OrderStatusHistory_previousStatus_check"
                 }
               ],
@@ -2622,7 +2890,9 @@
                 "READY",
                 "SHIPPED",
                 "DELIVERED",
-                "CANCELLED"
+                "CANCELLED",
+                "CANCELLED_AFTER_SHIPMENT",
+                "RETURNED"
               ]
             },
             "ReductionType": {
@@ -2648,10 +2918,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "239705f0fe8872451f4804fbf92dda29eaae3005969e69733da8867bfed369ee"
+    "storageHash": "d8fb5e885ae6609a59d3d673e73fe18c24cfa30de37087766039774be18331a6"
   },
   "execution": {
-    "executionHash": "6e9c6c27c1ff7568a83df8ad462e77bce5a37c816dd606548eba0c5b858b264f",
+    "executionHash": "b0bdc94f3fe84921d698ba6ede454a57ff6d29c5ae8efd8047bb150ec5f079f0",
     "mutations": {
       "defaults": [
         {
@@ -2721,6 +2991,20 @@
           "ref": {
             "entry": "Order",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "OrderCarrierReturn",
+            "field": "createdAt",
             "namespace": "public"
           }
         },

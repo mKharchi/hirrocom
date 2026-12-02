@@ -147,19 +147,23 @@ export function OrderCatalogue({
                 <span className="product-card-id">#{product.reference}</span>
                 <h3 className="product-card-title manager-catalogue-title">
                   {product.name}
+                  {line ? (
+                    <span
+                      style={{
+                      borderRadius:"99px",padding:"6px 10px"
+                    }}
+                      className="badge badge-info">
+                      ×{line.quantity}
+                    </span>
+                  ) : null}
                 </h3>
                 <p className="product-card-price manager-catalogue-price">
                   {formatOrderAmount(product.price)}
                 </p>
                 <div className="manager-catalogue-badges">
                   <span className="badge badge-success">Disponible</span>
-                  <span className="badge badge-muted">Stock : {product.stockQuantity}</span>
-                  <span className="badge badge-muted">Maximum : {Math.max(0, product.stockQuantity - (line?.quantity ?? 0))}</span>
-                  {line ? (
-                    <span className="badge badge-info">
-                      ×{line.quantity} panier
-                    </span>
-                  ) : null}
+                  <span className="badge badge-muted">Stock : {Math.max(0, product.stockQuantity - (line?.quantity ?? 0))}/{product.stockQuantity}</span>
+                 
                 </div>
               </div>
             </article>

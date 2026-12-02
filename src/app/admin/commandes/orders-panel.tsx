@@ -1,28 +1,31 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ManagerOrderCreateDialog } from "@/app/admin/components/manager-order-create-dialog";
+import { buildOrderListQueryFn } from "@/lib/query/orders";
+import { orderKeys } from "@/lib/query/keys";
 import type { SafeUser, UserRole } from "@/lib/auth/types";
 import {
   formatOrderAmount,
 } from "@/lib/orders/cart";
-import type { SafeOrder, SafeOrderExchange } from "@/lib/orders/types";
-import { buildOrderListQueryFn } from "@/lib/query/orders";
-import { orderKeys } from "@/lib/query/keys";
+import type { SafeOrder, SerializedOrderCarrierReturn, SerializedOrderExchange } from "@/lib/orders/types";
 import { STATUS_META, STATUS_ORDER, CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
 import { getAlgiersDayBoundary } from "@/lib/orders/date";
 
-type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges"> & {
+type OrderView = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges" | "carrierReturns"> & {
   createdAt: string;
   updatedAt: string;
-  exchanges?: Array<Omit<SafeOrderExchange, "createdAt"> & { createdAt: string | Date }>;
+  exchanges?: SerializedOrderExchange[];
+  carrierReturns?: SerializedOrderCarrierReturn[];
 };
 
 type RawOrder = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
   createdAt: string | Date;
   updatedAt: string | Date;
+  exchanges?: Array<Omit<SerializedOrderExchange, "createdAt"> & { createdAt: string | Date }>;
+  carrierReturns?: Array<Omit<SerializedOrderCarrierReturn, "createdAt"> & { createdAt: string | Date }>;
 };
 
 type OrderFilters = {
@@ -41,9 +44,35 @@ type ConfirmState =
   | { kind: "ship"; order: OrderView }
   | { kind: "prepare"; order: OrderView }
   | { kind: "ready"; order: OrderView }
+  | { kind: "cancel-after-shipment"; order: OrderView }
   | { kind: "ship-ready" };
 
+type ReceiveReturnLine = {
+  productId: number;
+  productName: string;
+  orderedQuantity: number;
+  returnedQuantity: number;
+  sellableQuantity: number;
+};
+
+type ReceiveReturnFormState = {
+  order: OrderView;
+  lines: ReceiveReturnLine[];
+  notes: string;
+  /** true while awaiting confirmation before final submit */
+  confirming: boolean;
+};
+
 // --- Exchange form types ---
+
+type CatalogProduct = {
+  id: number;
+  reference: number;
+  name: string;
+  price: string;
+  stockQuantity: number;
+  isAvailable: boolean;
+};
 
 type ReturnLineForm = {
   productId: number;
@@ -54,14 +83,19 @@ type ReturnLineForm = {
 };
 
 type ReplacementLineForm = {
-  productId: string; // string while typing
+  product: CatalogProduct | null;
   quantity: number;
+  search: string;
+  candidates: CatalogProduct[];
+  searching: boolean;
 };
 
 type ExchangeFormState = {
   order: OrderView;
   returnLines: ReturnLineForm[];
   replacementLines: ReplacementLineForm[];
+  catalogue: CatalogProduct[];
+  catalogueLoading: boolean;
 };
 
 const EMPTY_FILTERS: OrderFilters = {
@@ -74,7 +108,6 @@ const EMPTY_FILTERS: OrderFilters = {
 };
 
 const PAGE_SIZE = 50;
-
 const inputStyle = { margin: 0 } as const;
 
 const selectStyle = {
@@ -116,6 +149,18 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function normalizeOrder(raw: RawOrder): OrderView {
   return {
     ...raw,
+    exchanges: raw.exchanges?.map((exchange) => ({
+      ...exchange,
+      createdAt: exchange.createdAt instanceof Date
+        ? exchange.createdAt.toISOString()
+        : String(exchange.createdAt),
+    })),
+    carrierReturns: raw.carrierReturns?.map((cr) => ({
+      ...cr,
+      createdAt: cr.createdAt instanceof Date
+        ? cr.createdAt.toISOString()
+        : String(cr.createdAt),
+    })),
     createdAt: raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt),
     updatedAt: raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : String(raw.updatedAt),
   };
@@ -211,8 +256,24 @@ export function AdminOrdersPanel({
   const [exchangePending, setExchangePending] = useState(false);
   const [exchangeError, setExchangeError] = useState("");
 
+  // Receive-return modal state
+  const [receiveReturnForm, setReceiveReturnForm] = useState<ReceiveReturnFormState | null>(null);
+  const [receiveReturnPending, setReceiveReturnPending] = useState(false);
+  const [receiveReturnError, setReceiveReturnError] = useState("");
+
   // Order creation form state
   const [showCreateForm, setShowCreateForm] = useState(false);
+
+  // Debounce ref for replacement product search
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function searchProducts(query: string, catalogue: CatalogProduct[]): CatalogProduct[] {
+    const q = query.trim().toLowerCase();
+    if (!q) return catalogue.slice(0, 20);
+    return catalogue
+      .filter((p) => p.name.toLowerCase().includes(q) || String(p.reference).includes(q))
+      .slice(0, 20);
+  }
 
   const boundary = getAlgiersDayBoundary();
   const initialHasNoFilters = Object.values(filters).every((value) => value === "");
@@ -334,8 +395,8 @@ export function AdminOrdersPanel({
       const url = action === "confirm"
         ? `/api/v1/orders/${orderId}/confirm`
         : action === "cancel" || action === "ship"
-        ? `/api/v1/orders/${orderId}/${action}`
-        : `/api/v1/orders/${orderId}/status`;
+          ? `/api/v1/orders/${orderId}/${action}`
+          : `/api/v1/orders/${orderId}/status`;
       const body = action === "confirm"
         ? JSON.stringify({ notes: confirmationNotes })
         : (action === "prepare" || action === "ready")
@@ -368,9 +429,9 @@ export function AdminOrdersPanel({
       setBulkSummary(
         action === "confirm" ? `Commande #${orderId} confirmée.` :
           action === "cancel" ? `Commande #${orderId} annulée.` :
-          action === "ship" ? `Commande #${orderId} expédiée.` :
-            action === "prepare" ? `Commande #${orderId} en préparation.` :
-              `Commande #${orderId} prête.`
+            action === "ship" ? `Commande #${orderId} expédiée.` :
+              action === "prepare" ? `Commande #${orderId} en préparation.` :
+                `Commande #${orderId} prête.`
       );
       await refreshBothSections();
       router.refresh();
@@ -378,6 +439,87 @@ export function AdminOrdersPanel({
       setActionError("Une erreur inattendue est survenue.");
     } finally {
       setActionPending(false);
+    }
+  }
+
+  async function runCancelAfterShipment(orderId: number) {
+    setActionPending(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/v1/orders/${orderId}/cancel-after-shipment`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+      });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setActionError(readErrorMessage(payload, "L'annulation n'a pas pu être enregistrée."));
+        if (response.status === 409) await refreshBothSections();
+        return;
+      }
+      setConfirmState(null);
+      setDetailOrder(null);
+      setBulkSummary(`Commande #${orderId} — annulation client enregistrée.`);
+      await refreshBothSections();
+      router.refresh();
+    } catch {
+      setActionError("Une erreur inattendue est survenue.");
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  function openReceiveReturnForm(order: OrderView) {
+    setDetailOrder(null);
+    setReceiveReturnError("");
+    setReceiveReturnForm({
+      order,
+      lines: order.items.map((item) => ({
+        productId: item.productId,
+        productName: item.productName,
+        orderedQuantity: item.quantity,
+        returnedQuantity: item.quantity, // default: everything returned
+        sellableQuantity: 0,
+      })),
+      notes: "",
+      confirming: false,
+    });
+  }
+
+  async function runReceiveReturn() {
+    if (!receiveReturnForm) return;
+    setReceiveReturnPending(true);
+    setReceiveReturnError("");
+    try {
+      const response = await fetch(
+        `/api/v1/orders/${receiveReturnForm.order.id}/receive-return`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            returnedItems: receiveReturnForm.lines.map((line) => ({
+              productId: line.productId,
+              returnedQuantity: line.returnedQuantity,
+              sellableQuantity: line.sellableQuantity,
+            })),
+            notes: receiveReturnForm.notes || undefined,
+          }),
+        }
+      );
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setReceiveReturnError(readErrorMessage(payload, "Le retour n'a pas pu être réceptionné."));
+        if (response.status === 409) await refreshBothSections();
+        return;
+      }
+      const orderId = receiveReturnForm.order.id;
+      setReceiveReturnForm(null);
+      setBulkSummary(`Retour de la commande #${orderId} réceptionné.`);
+      await refreshBothSections();
+      router.refresh();
+    } catch {
+      setReceiveReturnError("Une erreur inattendue est survenue.");
+    } finally {
+      setReceiveReturnPending(false);
     }
   }
 
@@ -443,7 +585,19 @@ export function AdminOrdersPanel({
         sellableQuantity: 0,
       })),
       replacementLines: [],
+      catalogue: [],
+      catalogueLoading: true,
     });
+    // Load full active catalogue (all products, managers can override availability)
+    fetch("/api/v1/products?limit=100&available=false")
+      .then((res) => res.json())
+      .then((data: unknown) => {
+        const products = (data as { data?: CatalogProduct[] }).data ?? [];
+        setExchangeForm((prev) => prev ? { ...prev, catalogue: products, catalogueLoading: false } : prev);
+      })
+      .catch(() => {
+        setExchangeForm((prev) => prev ? { ...prev, catalogueLoading: false } : prev);
+      });
   }
 
   async function runExchange() {
@@ -459,9 +613,9 @@ export function AdminOrdersPanel({
           sellableQuantity: line.sellableQuantity,
         }));
       const replacementItems = exchangeForm.replacementLines
-        .filter((line) => line.productId !== "" && line.quantity > 0)
+        .filter((line) => line.product !== null && line.quantity > 0)
         .map((line) => ({
-          productId: Number(line.productId),
+          productId: line.product!.id,
           quantity: line.quantity,
         }));
 
@@ -511,6 +665,10 @@ export function AdminOrdersPanel({
       void runBulkShip();
       return;
     }
+    if (confirmState.kind === "cancel-after-shipment") {
+      void runCancelAfterShipment(confirmState.order.id);
+      return;
+    }
     void runStatusTransition(confirmState.order.id, confirmState.kind);
   }
 
@@ -520,181 +678,66 @@ export function AdminOrdersPanel({
   const confirmTitle =
     confirmState?.kind === "edit-notes" ? `Modifier les remarques de la commande #${confirmState.order.id}` :
       confirmState?.kind === "confirm" ? `Confirmer la commande #${confirmState.order.id} ?` :
-      confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
-      confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
-        confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
-          confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
-            "Expédier toutes les commandes prêtes ?";
+        confirmState?.kind === "cancel" ? `Annuler la commande #${confirmState.order.id} ?` :
+          confirmState?.kind === "cancel-after-shipment" ? `Annulation client — Commande #${confirmState.order.id} ?` :
+            confirmState?.kind === "ship" ? `Expédier la commande #${confirmState.order.id} ?` :
+              confirmState?.kind === "prepare" ? `Prendre en préparation la commande #${confirmState.order.id} ?` :
+                confirmState?.kind === "ready" ? `Marquer prête la commande #${confirmState.order.id} ?` :
+                  "Expédier toutes les commandes prêtes ?";
 
   const confirmMessage =
     confirmState?.kind === "edit-notes" ? "Saisissez ou modifiez les remarques de la commande." :
       confirmState?.kind === "confirm" ? "Vous pouvez ajouter des remarques, mais elles ne sont pas obligatoires." :
-      confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
-      confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
-        confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
-          confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
-            "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
+        confirmState?.kind === "cancel" ? "La commande passera au statut « Annulée ». Cette action est définitive." :
+          confirmState?.kind === "cancel-after-shipment" ? "Le client a refusé ou annulé la livraison. La commande passera au statut « Annulée après expédition ». Le stock ne sera pas remis à jour immédiatement ; utilisez « Réceptionner le retour » à la réception du colis." :
+            confirmState?.kind === "ship" ? "La commande sera marquée comme remise au transporteur." :
+              confirmState?.kind === "prepare" ? "La commande passera au statut « En préparation »." :
+                confirmState?.kind === "ready" ? "La commande passera au statut « Prête »." :
+                  "Toutes les commandes au statut « Prête » seront marquées comme expédiées.";
 
   const confirmLabel =
     confirmState?.kind === "edit-notes" ? "Enregistrer" :
       confirmState?.kind === "confirm" ? "Confirmer" :
-      confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
-      confirmState?.kind === "ship" ? "Confirmer l'expédition" :
-        confirmState?.kind === "prepare" ? "Mettre en préparation" :
-          confirmState?.kind === "ready" ? "Marquer prête" :
-            "Expédier les commandes prêtes";
-
-  function renderOrderRow(order: OrderView) {
-    const meta = STATUS_META[order.status];
-    return (
-      <tr key={order.id}>
-        <td>
-          <strong>#{order.id}</strong>
-          {order.notes ? (
-            <div className="muted" style={{ fontSize: ".78rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              Notes : {order.notes}
-            </div>
-          ) : null}
-        </td>
-        <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(order.createdAt)}</td>
-        <td>
-          <div style={{ fontWeight: 700 }}>{order.customerName}</div>
-          <div className="muted" style={{ fontSize: ".82rem" }}>{order.customerPhone}</div>
-        </td>
-        <td>
-          {order.wilaya}
-          <div className="muted" style={{ fontSize: ".82rem" }}>{order.commune}</div>
-        </td>
-        <td>{order.commercial?.name ?? "—"}</td>
-        <td>{order.preparedBy?.name ?? "—"}</td>
-        <td style={{ whiteSpace: "nowrap" }}>{formatMoney(order.totalAmount)}</td>
-        <td>
-          <span
-            className="badge"
-            style={{
-              background: meta.background,
-              color: meta.color,
-              border: `1px solid ${meta.border}`,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {meta.label}
-          </span>
-        </td>
-        <td>
-          <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="button-secondary"
-              style={smallButtonStyle}
-              onClick={() => {
-                setActionError("");
-                setDetailOrder(order);
-              }}
-            >
-              Détail
-            </button>
-            {order.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
-              <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "confirm", order })}>
-                Confirmer
-              </button>
-            ) : null}
-            {order.status === "CONFIRMED" ? (
-              <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "prepare", order })}>
-                Préparer
-              </button>
-            ) : null}
-            {order.status === "PREPARING" ? (
-              <button
-                type="button"
-                style={{ ...smallButtonStyle, background: "#087443", color: "#fff" }}
-                onClick={() => askConfirm({ kind: "ready", order })}
-              >
-                Prête
-              </button>
-            ) : null}
-            {order.status === "READY" ? (
-              <button type="button" style={smallButtonStyle} onClick={() => askConfirm({ kind: "ship", order })}>
-                Expédier
-              </button>
-            ) : null}
-            {CANCELLABLE_STATUSES.includes(order.status) ? (
-              <button
-                type="button"
-                className="button-secondary"
-                style={smallButtonStyle}
-                onClick={() => askConfirm({ kind: "cancel", order })}
-              >
-                Annuler
-              </button>
-            ) : null}
-            {(order.status === "SHIPPED" || order.status === "DELIVERED") &&
-              (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
-              <button
-                type="button"
-                style={{ ...smallButtonStyle, background: "#4034a8", color: "#fff" }}
-                onClick={() => openExchangeForm(order)}
-              >
-                Échanger
-              </button>
-            ) : null}
-          </div>
-        </td>
-      </tr>
-    );
-  }
+        confirmState?.kind === "cancel" ? "Confirmer l'annulation" :
+          confirmState?.kind === "cancel-after-shipment" ? "Enregistrer l'annulation client" :
+            confirmState?.kind === "ship" ? "Confirmer l'expédition" :
+              confirmState?.kind === "prepare" ? "Mettre en préparation" :
+                confirmState?.kind === "ready" ? "Marquer prête" :
+                  "Expédier les commandes prêtes";
 
   function renderOrderCard(order: OrderView) {
     const meta = STATUS_META[order.status];
     return (
-      <article key={order.id} className="table-card">
-        <div className="table-card-header">
-          <div className="table-card-title-group">
-            <span className="table-card-id">#{order.id}</span>
-            <h3 className="table-card-title">{order.customerName}</h3>
-            <span className="muted" style={{ fontSize: ".82rem" }}>{order.customerPhone}</span>
-          </div>
-          <span
-            className="badge"
-            style={{ background: meta.background, color: meta.color, border: `1px solid ${meta.border}` }}
-          >
-            {meta.label}
-          </span>
-        </div>
-        <div className="table-card-grid">
-          {order.notes ? (
-            <div className="table-card-field" style={{ gridColumn: "1 / -1" }}>
-              <span className="table-card-label">Notes / remarques</span>
-              <span className="table-card-value" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                {order.notes}
-              </span>
+      <article key={order.id} className="admin-order-card">
+        <header className="admin-order-card-header">
+          <div className="admin-order-card-reference">
+            <span className="admin-order-card-id">Commande #{order.id}</span>
+            <time className="muted" dateTime={order.createdAt}>{formatDateTime(order.createdAt)}</time>
+            <div className="admin-order-total">
+              <strong>{formatMoney(order.totalAmount)}</strong>
             </div>
-          ) : null}
-          <div className="table-card-field">
-            <span className="table-card-label">Montant total</span>
-            <span className="table-card-value table-card-price">{formatMoney(order.totalAmount)}</span>
           </div>
-          <div className="table-card-field">
-            <span className="table-card-label">Date</span>
-            <span className="table-card-value">{formatDateTime(order.createdAt)}</span>
+          <div className="admin-order-card-reference">
+
+            
+            <span className="badge" style={{ flexShrink: 0, background: meta.background, color: meta.color, border: `1px solid ${meta.border}` }}>
+              {meta.label}
+            </span>
           </div>
-          <div className="table-card-field">
-            <span className="table-card-label">Livraison</span>
-            <span className="table-card-value">{order.wilaya} · {order.commune}</span>
-          </div>
-          <div className="table-card-field">
-            <span className="table-card-label">Responsable</span>
-            <span className="table-card-value">{order.commercial?.name ?? "—"}</span>
-          </div>
-          <div className="table-card-field">
-            <span className="table-card-label">Préparateur</span>
-            <span className="table-card-value">{order.preparedBy?.name ?? "—"}</span>
-          </div>
+        </header>
+        <div className="admin-order-customer">
+          <h3>{order.customerName}</h3>
+          <a href={`tel:${order.customerPhone}`} className="muted">{order.customerPhone}</a>
+          <p>{order.wilaya} · {order.commune}</p>
         </div>
-        <div className="table-card-actions">
+        <dl className="admin-order-fields">
+          <div><dt>Responsable (Commercial)</dt><dd>{order.commercial?.name ?? "—"}</dd></div>
+          {order.notes ? <div className="admin-order-notes"><dt>Remarques</dt><dd>{order.notes.slice(0,32)}</dd></div> : null}
+        </dl>
+        <div className="admin-order-actions">
           <button
             type="button"
-            className="button-secondary table-card-btn"
+            className="button-secondary admin-order-action"
             onClick={() => {
               setActionError("");
               setDetailOrder(order);
@@ -703,48 +746,60 @@ export function AdminOrdersPanel({
             Détail
           </button>
           {order.status === "PENDING" && (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
-            <button type="button" className="table-card-btn" onClick={() => askConfirm({ kind: "confirm", order })}>
+            <button type="button" className="admin-order-action" onClick={() => askConfirm({ kind: "confirm", order })}>
               Confirmer
             </button>
           ) : null}
           {order.status === "CONFIRMED" ? (
-            <button type="button" className="table-card-btn" onClick={() => askConfirm({ kind: "prepare", order })}>
+            <button type="button" className="admin-order-action" onClick={() => askConfirm({ kind: "prepare", order })}>
               Préparer
             </button>
           ) : null}
           {order.status === "PREPARING" ? (
             <button
               type="button"
-              className="table-card-btn"
+              className="admin-order-action"
               style={{ background: "#087443", color: "#fff" }}
               onClick={() => askConfirm({ kind: "ready", order })}
             >
-              Prête
+              Marquer prête
             </button>
           ) : null}
           {order.status === "READY" ? (
-            <button type="button" className="table-card-btn" onClick={() => askConfirm({ kind: "ship", order })}>
+            <button type="button" className="admin-order-action" onClick={() => askConfirm({ kind: "ship", order })}>
               Expédier
             </button>
           ) : null}
           {CANCELLABLE_STATUSES.includes(order.status) ? (
             <button
               type="button"
-              className="button-secondary table-card-btn"
+              className="button-secondary admin-order-action"
               onClick={() => askConfirm({ kind: "cancel", order })}
             >
               Annuler
             </button>
           ) : null}
-          {(order.status === "SHIPPED" || order.status === "DELIVERED") &&
-            (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER") ? (
+
+          {order.status === "SHIPPED" &&
+            (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER" || userRole === "STOCK_MANAGER") ? (
             <button
               type="button"
-              className="table-card-btn"
-              style={{ background: "#4034a8", color: "#fff" }}
-              onClick={() => openExchangeForm(order)}
+              className="admin-order-action"
+              style={{ background: "#9a3412", color: "#fff" }}
+              onClick={() => askConfirm({ kind: "cancel-after-shipment", order })}
             >
-              Échanger
+              Annulation client
+            </button>
+          ) : null}
+          {order.status === "CANCELLED_AFTER_SHIPMENT" &&
+            (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER" || userRole === "STOCK_MANAGER") ? (
+            <button
+              type="button"
+              className="admin-order-action"
+              style={{ background: "#6b21a8", color: "#fff" }}
+              onClick={() => openReceiveReturnForm(order)}
+            >
+              Réceptionner
             </button>
           ) : null}
         </div>
@@ -755,16 +810,8 @@ export function AdminOrdersPanel({
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
       <section className="card">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            gap: "1rem",
-            flexWrap: "wrap",
-            alignItems: "flex-start",
-          }}
-        >
-          <div>
+        <div className="admin-orders-toolbar">
+          <div className="admin-orders-heading">
             <h2>Commandes ({visibleOrders.length})</h2>
             <p className="muted" style={{ marginBottom: 0 }}>
               Suivi de toutes les commandes, de la confirmation à l&apos;expédition.
@@ -772,7 +819,7 @@ export function AdminOrdersPanel({
             </p>
             {refreshMessage ? <p className="muted" role="status" style={{ margin: ".35rem 0 0", fontSize: ".82rem" }}>{refreshMessage}</p> : null}
           </div>
-          <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
+          <div className="admin-orders-toolbar-actions">
             {canCreateOrder ? (
               <button
                 type="button"
@@ -782,12 +829,13 @@ export function AdminOrdersPanel({
                 + Nouvelle commande
               </button>
             ) : null}
+            
             {canBulkShip ? (
               <button
                 type="button"
                 onClick={() => askConfirm({ kind: "ship-ready" })}
                 disabled={actionPending || loading}
-                style={{ padding: ".55rem .85rem", fontSize: ".88rem" }}
+                style={{ padding: ".55rem .85rem", fontSize: ".88rem",backgroundColor:'transparent',color:"var(--brand)",border:"0.5px solid var(--brand)" }}
               >
                 Expédier toutes les commandes prêtes
               </button>
@@ -803,19 +851,12 @@ export function AdminOrdersPanel({
                 {exporting ? "Préparation de l'export…" : "Exporter (XLS)"}
               </button>
             ) : null}
+
           </div>
         </div>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            gap: ".8rem",
-            marginTop: "1.2rem",
-            alignItems: "end",
-          }}
-        >
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+        <div className="admin-orders-filters">
+          <label className="admin-orders-filter">
             Statut
             <select
               value={filters.status}
@@ -832,7 +873,7 @@ export function AdminOrdersPanel({
             </select>
           </label>
 
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+          <label className="admin-orders-filter">
             Responsable
             <select
               value={filters.commercialId}
@@ -850,7 +891,7 @@ export function AdminOrdersPanel({
             </select>
           </label>
 
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+          <label className="admin-orders-filter">
             Du
             <input
               type="date"
@@ -861,7 +902,7 @@ export function AdminOrdersPanel({
             />
           </label>
 
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+          <label className="admin-orders-filter">
             Au
             <input
               type="date"
@@ -872,7 +913,7 @@ export function AdminOrdersPanel({
             />
           </label>
 
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+          <label className="admin-orders-filter admin-orders-filter-search">
             Client, téléphone ou remarque
             <input
               type="search"
@@ -884,7 +925,7 @@ export function AdminOrdersPanel({
             />
           </label>
 
-          <label style={{ fontSize: ".82rem", fontWeight: 700 }}>
+          <label className="admin-orders-filter">
             Wilaya
             <input
               type="search"
@@ -896,13 +937,12 @@ export function AdminOrdersPanel({
             />
           </label>
 
-          <div style={{ display: "flex", gap: ".6rem", gridColumn: "1 / -1" }}>
+          <div className="admin-orders-filter-actions">
             <button
               type="button"
               className="button-secondary"
               onClick={resetFilters}
               disabled={loading}
-              style={{ padding: ".55rem 1rem" }}
             >
               Réinitialiser
             </button>
@@ -940,11 +980,11 @@ export function AdminOrdersPanel({
           { title: "Commandes d’aujourd’hui", orders: todayOrders, isToday: true, isPending: todayQuery.isPending },
           { title: "Commandes antérieures", orders: earlierOrders, isToday: false, isPending: earlierQuery.isPending },
         ].map((section) => (
-          <section className="card" key={section.title}>
-            <h2 style={{ marginBottom: "1rem" }}>
+          <section className="card admin-orders-section" key={section.title}>
+            <h2 className="admin-orders-section-title">
               {section.title}{" "}
               <span
-               className={section.isToday ? "badge badge-info" : "badge badge-muted"}>
+                className={section.isToday ? "badge badge-info" : "badge badge-muted"}>
                 {section.orders.length}
               </span>
             </h2>
@@ -957,27 +997,7 @@ export function AdminOrdersPanel({
                     : "Aucune commande antérieure."}
               </p>
             ) : (
-              <div className="responsive-table-container">
-                <div className="table-desktop-view table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>N°</th>
-                        <th>Date</th>
-                        <th>Client</th>
-                        <th>Livraison</th>
-                        <th>Responsable</th>
-                        <th>Préparateur</th>
-                        <th>Total</th>
-                        <th>Statut</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>{section.orders.map(renderOrderRow)}</tbody>
-                  </table>
-                </div>
-                <div className="table-cards-view">{section.orders.map(renderOrderCard)}</div>
-              </div>
+              <div className="admin-orders-grid">{section.orders.map(renderOrderCard)}</div>
             )}
             {!section.isToday && nextCursor ? (
               <div style={{ display: "flex", justifyContent: "center", marginTop: "1.2rem" }}>
@@ -1092,7 +1112,7 @@ export function AdminOrdersPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {detailOrder.items.map((item,i) => (
+                    {detailOrder.items.map((item, i) => (
                       <tr key={i}>
                         <td>
                           {item.productName}{" "}
@@ -1205,7 +1225,7 @@ export function AdminOrdersPanel({
             {detailOrder.exchanges && detailOrder.exchanges.length > 0 ? (
               <section style={{ marginTop: "1.5rem" }}>
                 <h3 style={{ marginBottom: ".75rem", fontSize: "1rem" }}>Historique des échanges</h3>
-                {detailOrder.exchanges.map((exchange: SafeOrderExchange) => (
+                {detailOrder.exchanges.map((exchange) => (
                   <div
                     key={exchange.id}
                     style={{
@@ -1221,7 +1241,7 @@ export function AdminOrdersPanel({
                         {STATUS_META[exchange.previousStatus].label} → {STATUS_META[exchange.nextStatus].label}
                       </span>
                       <span className="muted" style={{ fontSize: ".82rem" }}>
-                        {formatDateTime(exchange.createdAt instanceof Date ? exchange.createdAt.toISOString() : String(exchange.createdAt))}
+                        {formatDateTime(exchange.createdAt)}
                         {exchange.actor ? ` — ${exchange.actor.name}` : ""}
                       </span>
                     </div>
@@ -1251,6 +1271,52 @@ export function AdminOrdersPanel({
                           </span>
                         ))}
                       </div>
+                    ) : null}
+                  </div>
+                ))}
+              </section>
+            ) : null}
+
+            {/* Carrier return history */}
+            {detailOrder.carrierReturns && detailOrder.carrierReturns.length > 0 ? (
+              <section style={{ marginTop: "1.5rem" }}>
+                <h3 style={{ marginBottom: ".75rem", fontSize: "1rem" }}>Retours transporteur</h3>
+                {detailOrder.carrierReturns.map((cr) => (
+                  <div
+                    key={cr.id}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      padding: "1rem",
+                      marginBottom: ".75rem",
+                      background: "#fdf4ff",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem", marginBottom: ".6rem" }}>
+                      <span style={{ fontWeight: 700, fontSize: ".9rem" }}>Réception du retour</span>
+                      <span className="muted" style={{ fontSize: ".82rem" }}>
+                        {formatDateTime(cr.createdAt)}
+                        {cr.actor ? ` — ${cr.actor.name}` : ""}
+                      </span>
+                    </div>
+                    {cr.returnedItems.length > 0 ? (
+                      <div style={{ fontSize: ".85rem" }}>
+                        <span className="muted">Articles reçus : </span>
+                        {cr.returnedItems.map((item, i) => (
+                          <span key={item.productId}>
+                            {item.productName} ×{item.returnedQuantity}
+                            {item.sellableQuantity > 0
+                              ? ` (${item.sellableQuantity} remis en stock)`
+                              : " (non vendable)"}
+                            {i < cr.returnedItems.length - 1 ? ", " : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {cr.notes ? (
+                      <p className="muted" style={{ fontSize: ".83rem", marginTop: ".4rem", marginBottom: 0 }}>
+                        Note : {cr.notes}
+                      </p>
                     ) : null}
                   </div>
                 ))}
@@ -1300,6 +1366,26 @@ export function AdminOrdersPanel({
                   onClick={() => openExchangeForm(detailOrder)}
                 >
                   Échanger la commande
+                </button>
+              ) : null}
+              {detailOrder.status === "SHIPPED" &&
+                (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER" || userRole === "STOCK_MANAGER") ? (
+                <button
+                  type="button"
+                  style={{ background: "#9a3412", color: "#fff" }}
+                  onClick={() => { setDetailOrder(null); askConfirm({ kind: "cancel-after-shipment", order: detailOrder }); }}
+                >
+                  Annulation client
+                </button>
+              ) : null}
+              {detailOrder.status === "CANCELLED_AFTER_SHIPMENT" &&
+                (userRole === "SUPERADMIN" || userRole === "ORDER_MANAGER" || userRole === "STOCK_MANAGER") ? (
+                <button
+                  type="button"
+                  style={{ background: "#6b21a8", color: "#fff" }}
+                  onClick={() => openReceiveReturnForm(detailOrder)}
+                >
+                  Réceptionner le retour
                 </button>
               ) : null}
             </div>
@@ -1354,6 +1440,183 @@ export function AdminOrdersPanel({
                 Retour
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Receive-Return Modal */}
+      {receiveReturnForm ? (
+        <div style={overlayStyle} role="presentation">
+          <div
+            style={{ ...modalStyle, maxWidth: "620px" }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="receive-return-modal-title"
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", marginBottom: "1.2rem" }}>
+              <div>
+                <h2 id="receive-return-modal-title" style={{ marginBottom: ".2rem" }}>
+                  Réceptionner le retour — Commande #{receiveReturnForm.order.id}
+                </h2>
+                <p className="muted" style={{ margin: 0, fontSize: ".88rem" }}>
+                  Indiquez les quantités physiquement reçues et les unités vendables.
+                  Le stock sera mis à jour uniquement pour les unités vendables.
+                </p>
+              </div>
+            </div>
+
+            {!receiveReturnForm.confirming ? (
+              <>
+                <div style={{ overflowX: "auto", marginBottom: "1.25rem" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: ".87rem" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: "left", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Produit</th>
+                        <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Commandé</th>
+                        <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Reçu</th>
+                        <th style={{ textAlign: "center", padding: ".4rem .5rem", borderBottom: "1px solid var(--border)" }}>Dont vendable</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {receiveReturnForm.lines.map((line, index) => (
+                        <tr key={line.productId}>
+                          <td style={{ padding: ".4rem .5rem" }}>{line.productName}</td>
+                          <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>{line.orderedQuantity}</td>
+                          <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={line.orderedQuantity}
+                              value={line.returnedQuantity}
+                              aria-label={`Quantité reçue ${line.productName}`}
+                              disabled={receiveReturnPending}
+                              style={{ width: "60px", textAlign: "center" }}
+                              onChange={(event) => {
+                                const val = Math.max(0, Math.min(line.orderedQuantity, Number(event.target.value)));
+                                setReceiveReturnForm((prev) => {
+                                  if (!prev) return prev;
+                                  const next = [...prev.lines];
+                                  next[index] = {
+                                    ...next[index],
+                                    returnedQuantity: val,
+                                    sellableQuantity: Math.min(next[index].sellableQuantity, val),
+                                  };
+                                  return { ...prev, lines: next };
+                                });
+                              }}
+                            />
+                          </td>
+                          <td style={{ padding: ".4rem .5rem", textAlign: "center" }}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={line.returnedQuantity}
+                              value={line.sellableQuantity}
+                              aria-label={`Quantité vendable ${line.productName}`}
+                              disabled={receiveReturnPending || line.returnedQuantity === 0}
+                              style={{ width: "60px", textAlign: "center" }}
+                              onChange={(event) => {
+                                const val = Math.max(0, Math.min(line.returnedQuantity, Number(event.target.value)));
+                                setReceiveReturnForm((prev) => {
+                                  if (!prev) return prev;
+                                  const next = [...prev.lines];
+                                  next[index] = { ...next[index], sellableQuantity: val };
+                                  return { ...prev, lines: next };
+                                });
+                              }}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <label style={{ display: "block", marginBottom: "1rem" }}>
+                  <span style={{ fontSize: ".88rem", fontWeight: 700 }}>Note interne (facultatif)</span>
+                  <textarea
+                    value={receiveReturnForm.notes}
+                    onChange={(event) => setReceiveReturnForm((prev) => prev ? { ...prev, notes: event.target.value } : prev)}
+                    maxLength={5000}
+                    rows={3}
+                    disabled={receiveReturnPending}
+                    placeholder="État du colis, articles endommagés…"
+                    style={{ ...inputStyle, marginTop: ".35rem", resize: "vertical" }}
+                  />
+                </label>
+
+                {receiveReturnError ? (
+                  <p className="form-error" role="alert" style={{ marginBottom: ".9rem" }}>{receiveReturnError}</p>
+                ) : null}
+
+                <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    disabled={receiveReturnPending}
+                    onClick={() => setReceiveReturnForm((prev) => prev ? { ...prev, confirming: true } : prev)}
+                  >
+                    Vérifier et confirmer →
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={receiveReturnPending}
+                    onClick={() => setReceiveReturnForm(null)}
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ background: "#fdf4ff", border: "1px solid #e9c8f9", borderRadius: "10px", padding: "1rem", marginBottom: "1.2rem" }}>
+                  <p style={{ fontWeight: 700, marginBottom: ".6rem", fontSize: ".95rem" }}>Résumé avant confirmation</p>
+                  {receiveReturnForm.lines.map((line) => (
+                    <div key={line.productId} style={{ fontSize: ".87rem", marginBottom: ".35rem" }}>
+                      <strong>{line.productName}</strong> : {line.returnedQuantity} reçu(s),{" "}
+                      {line.sellableQuantity > 0
+                        ? <span style={{ color: "#087443" }}>{line.sellableQuantity} remis en stock</span>
+                        : <span className="muted">aucun remis en stock</span>}
+                    </div>
+                  ))}
+                  {receiveReturnForm.notes ? (
+                    <p className="muted" style={{ fontSize: ".83rem", marginTop: ".5rem", marginBottom: 0 }}>
+                      Note : {receiveReturnForm.notes}
+                    </p>
+                  ) : null}
+                </div>
+
+                {receiveReturnError ? (
+                  <p className="form-error" role="alert" style={{ marginBottom: ".9rem" }}>{receiveReturnError}</p>
+                ) : null}
+
+                <div style={{ display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    disabled={receiveReturnPending}
+                    onClick={() => void runReceiveReturn()}
+                  >
+                    {receiveReturnPending ? "Enregistrement…" : "Confirmer la réception"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={receiveReturnPending}
+                    onClick={() => setReceiveReturnForm((prev) => prev ? { ...prev, confirming: false } : prev)}
+                  >
+                    ← Modifier
+                  </button>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={receiveReturnPending}
+                    onClick={() => setReceiveReturnForm(null)}
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -1458,7 +1721,19 @@ export function AdminOrdersPanel({
                   onClick={() =>
                     setExchangeForm((prev) =>
                       prev
-                        ? { ...prev, replacementLines: [...prev.replacementLines, { productId: "", quantity: 1 }] }
+                        ? {
+                          ...prev,
+                          replacementLines: [
+                            ...prev.replacementLines,
+                            {
+                              product: null,
+                              quantity: 1,
+                              search: "",
+                              candidates: prev.catalogue.slice(0, 20),
+                              searching: false,
+                            },
+                          ],
+                        }
                         : prev
                     )
                   }
@@ -1466,37 +1741,149 @@ export function AdminOrdersPanel({
                   + Ajouter un produit
                 </button>
               </div>
-              {exchangeForm.replacementLines.length === 0 ? (
+              {exchangeForm.catalogueLoading ? (
+                <p className="muted" style={{ fontSize: ".87rem", margin: 0 }}>Chargement du catalogue…</p>
+              ) : exchangeForm.replacementLines.length === 0 ? (
                 <p className="muted" style={{ fontSize: ".87rem", margin: 0 }}>Aucun produit de remplacement ajouté.</p>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: ".5rem" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: ".75rem" }}>
                   {exchangeForm.replacementLines.map((line, index) => (
-                    <div key={index} style={{ display: "flex", gap: ".5rem", alignItems: "center", flexWrap: "wrap" }}>
-                      <input
-                        type="number"
-                        placeholder="ID produit"
-                        value={line.productId}
-                        min={1}
-                        disabled={exchangePending}
-                        style={{ width: "100px" }}
-                        onChange={(event) => {
-                          const val = event.target.value;
-                          setExchangeForm((prev) => {
-                            if (!prev) return prev;
-                            const next = [...prev.replacementLines];
-                            next[index] = { ...next[index], productId: val };
-                            return { ...prev, replacementLines: next };
-                          });
-                        }}
-                      />
-                      <label style={{ fontSize: ".87rem" }}>
+                    <div key={index} style={{ display: "flex", gap: ".6rem", alignItems: "flex-start", flexWrap: "wrap" }}>
+                      {/* Product search + picker */}
+                      <div style={{ flex: "1 1 220px", minWidth: 0, position: "relative" }}>
+                        {line.product ? (
+                          <div style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: ".5rem",
+                            padding: ".45rem .65rem",
+                            border: "1px solid var(--border)",
+                            borderRadius: "8px",
+                            background: "#f0fdf4",
+                            fontSize: ".87rem",
+                          }}>
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <strong>{line.product.name}</strong>
+                              <span className="muted" style={{ marginLeft: ".4rem" }}>
+                                Réf. {line.product.reference} — {line.product.stockQuantity} en stock
+                                {!line.product.isAvailable ? " (non dispo)" : ""}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              style={{ padding: ".2rem .4rem", fontSize: ".78rem", flexShrink: 0 }}
+                              className="button-secondary"
+                              disabled={exchangePending}
+                              onClick={() =>
+                                setExchangeForm((prev) => {
+                                  if (!prev) return prev;
+                                  const next = [...prev.replacementLines];
+                                  next[index] = { ...next[index], product: null, search: "", candidates: prev.catalogue.slice(0, 20) };
+                                  return { ...prev, replacementLines: next };
+                                })
+                              }
+                            >
+                              Changer
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <input
+                              type="search"
+                              placeholder="Rechercher un produit…"
+                              value={line.search}
+                              autoFocus={index === exchangeForm.replacementLines.length - 1}
+                              disabled={exchangePending}
+                              style={{ width: "100%", fontSize: ".87rem" }}
+                              onChange={(event) => {
+                                const q = event.target.value;
+                                if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+                                setExchangeForm((prev) => {
+                                  if (!prev) return prev;
+                                  const next = [...prev.replacementLines];
+                                  next[index] = { ...next[index], search: q, searching: true };
+                                  return { ...prev, replacementLines: next };
+                                });
+                                searchTimerRef.current = setTimeout(() => {
+                                  setExchangeForm((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...prev.replacementLines];
+                                    next[index] = {
+                                      ...next[index],
+                                      candidates: searchProducts(q, prev.catalogue),
+                                      searching: false,
+                                    };
+                                    return { ...prev, replacementLines: next };
+                                  });
+                                }, 150);
+                              }}
+                            />
+                            {line.candidates.length > 0 && (
+                              <div style={{
+                                position: "absolute",
+                                top: "calc(100% + 2px)",
+                                left: 0,
+                                right: 0,
+                                background: "#fff",
+                                border: "1px solid var(--border)",
+                                borderRadius: "8px",
+                                boxShadow: "0 4px 16px #17203322",
+                                zIndex: 50,
+                                maxHeight: "220px",
+                                overflowY: "auto",
+                              }}>
+                                {line.candidates.map((product) => (
+                                  <button
+                                    key={product.id}
+                                    type="button"
+                                    disabled={exchangePending}
+                                    style={{
+                                      display: "block",
+                                      width: "100%",
+                                      textAlign: "left",
+                                      padding: ".55rem .75rem",
+                                      border: "none",
+                                      background: "transparent",
+                                      cursor: "pointer",
+                                      fontSize: ".87rem",
+                                      borderBottom: "1px solid var(--border)",
+                                    }}
+                                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "#f5f7ff"; }}
+                                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                                    onClick={() =>
+                                      setExchangeForm((prev) => {
+                                        if (!prev) return prev;
+                                        const next = [...prev.replacementLines];
+                                        next[index] = { ...next[index], product, search: "", candidates: [] };
+                                        return { ...prev, replacementLines: next };
+                                      })
+                                    }
+                                  >
+                                    <strong>{product.name}</strong>
+                                    <span className="muted" style={{ marginLeft: ".4rem", fontSize: ".82rem" }}>
+                                      Réf. {product.reference} — {product.stockQuantity} en stock
+                                      {!product.isAvailable ? <span style={{ color: "#b25e09" }}> (non dispo)</span> : null}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {line.search && line.candidates.length === 0 && !line.searching && (
+                              <p className="muted" style={{ fontSize: ".82rem", margin: ".3rem 0 0" }}>Aucun produit trouvé.</p>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {/* Quantity */}
+                      <label style={{ fontSize: ".87rem", display: "flex", alignItems: "center", gap: ".35rem", flexShrink: 0, paddingTop: ".45rem" }}>
                         Qté :
                         <input
                           type="number"
                           min={1}
                           value={line.quantity}
                           disabled={exchangePending}
-                          style={{ width: "60px", marginLeft: ".35rem" }}
+                          style={{ width: "60px" }}
                           onChange={(event) => {
                             const val = Math.max(1, Number(event.target.value));
                             setExchangeForm((prev) => {
@@ -1508,10 +1895,12 @@ export function AdminOrdersPanel({
                           }}
                         />
                       </label>
+
+                      {/* Remove */}
                       <button
                         type="button"
                         className="button-secondary"
-                        style={{ padding: ".28rem .55rem", fontSize: ".8rem" }}
+                        style={{ padding: ".35rem .55rem", fontSize: ".8rem", flexShrink: 0, marginTop: ".35rem" }}
                         disabled={exchangePending}
                         onClick={() =>
                           setExchangeForm((prev) => {
@@ -1521,7 +1910,7 @@ export function AdminOrdersPanel({
                           })
                         }
                       >
-                        Supprimer
+                        ✕
                       </button>
                     </div>
                   ))}
@@ -1575,8 +1964,6 @@ export function AdminOrdersPanel({
     </div>
   );
 }
-
-const smallButtonStyle = { padding: ".35rem .6rem", fontSize: ".82rem" } as const;
 
 const labelStyle = {
   marginBottom: ".15rem",

@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'239705f0fe8872451f4804fbf92dda29eaae3005969e69733da8867bfed369ee'>;
+  StorageHashBase<'d8fb5e885ae6609a59d3d673e73fe18c24cfa30de37087766039774be18331a6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'6e9c6c27c1ff7568a83df8ad462e77bce5a37c816dd606548eba0c5b858b264f'>;
+  ExecutionHashBase<'b0bdc94f3fe84921d698ba6ede454a57ff6d29c5ae8efd8047bb150ec5f079f0'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -285,37 +285,117 @@ type FieldTypeOverrides = {
         };
         readonly status: {
           readonly output:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
           readonly input:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
         };
       };
       readonly OrderExchange: {
         readonly nextStatus: {
           readonly output:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
           readonly input:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
         };
         readonly previousStatus: {
           readonly output:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
           readonly input:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
         };
       };
       readonly OrderStatusHistory: {
         readonly nextStatus: {
           readonly output:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
           readonly input:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
         };
         readonly previousStatus: {
           readonly output:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
           readonly input:
-            'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+            | 'PENDING'
+            | 'CONFIRMED'
+            | 'PREPARING'
+            | 'READY'
+            | 'SHIPPED'
+            | 'DELIVERED'
+            | 'CANCELLED'
+            | 'CANCELLED_AFTER_SHIPMENT'
+            | 'RETURNED';
         };
       };
       readonly User: {
@@ -354,37 +434,117 @@ type ColumnTypeOverrides = {
       };
       readonly status: {
         readonly output:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
         readonly input:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
       };
     };
     readonly OrderExchange: {
       readonly nextStatus: {
         readonly output:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
         readonly input:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
       };
       readonly previousStatus: {
         readonly output:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
         readonly input:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
       };
     };
     readonly OrderStatusHistory: {
       readonly nextStatus: {
         readonly output:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
         readonly input:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
       };
       readonly previousStatus: {
         readonly output:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
         readonly input:
-          'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+          | 'PENDING'
+          | 'CONFIRMED'
+          | 'PREPARING'
+          | 'READY'
+          | 'SHIPPED'
+          | 'DELIVERED'
+          | 'CANCELLED'
+          | 'CANCELLED_AFTER_SHIPMENT'
+          | 'RETURNED';
       };
     };
     readonly User: {
@@ -439,12 +599,25 @@ export namespace Models {
     totalAmount: FieldOutputTypes['public']['Order']['totalAmount'];
     updatedAt: FieldOutputTypes['public']['Order']['updatedAt'];
     wilaya: FieldOutputTypes['public']['Order']['wilaya'];
+    carrierReturns: public_OrderCarrierReturn[];
     commercial: public_User;
     exchanges: public_OrderExchange[];
     items: public_OrderItem[];
     preparedBy: public_User | null;
     statusHistory: public_OrderStatusHistory[];
-    readonly [RelationKeys]?: 'commercial' | 'exchanges' | 'items' | 'preparedBy' | 'statusHistory';
+    readonly [RelationKeys]?:
+      'carrierReturns' | 'commercial' | 'exchanges' | 'items' | 'preparedBy' | 'statusHistory';
+  };
+  export type public_OrderCarrierReturn = {
+    actorId: FieldOutputTypes['public']['OrderCarrierReturn']['actorId'];
+    createdAt: FieldOutputTypes['public']['OrderCarrierReturn']['createdAt'];
+    id: FieldOutputTypes['public']['OrderCarrierReturn']['id'];
+    notes: FieldOutputTypes['public']['OrderCarrierReturn']['notes'];
+    orderId: FieldOutputTypes['public']['OrderCarrierReturn']['orderId'];
+    returnedItems: FieldOutputTypes['public']['OrderCarrierReturn']['returnedItems'];
+    actor: public_User;
+    order: public_Order;
+    readonly [RelationKeys]?: 'actor' | 'order';
   };
   export type public_OrderExchange = {
     actorId: FieldOutputTypes['public']['OrderExchange']['actorId'];
@@ -527,6 +700,7 @@ export namespace Models {
     role: FieldOutputTypes['public']['User']['role'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     username: FieldOutputTypes['public']['User']['username'];
+    carrierReturns: public_OrderCarrierReturn[];
     createdBy: public_User | null;
     exchanges: public_OrderExchange[];
     orders: public_Order[];
@@ -536,6 +710,7 @@ export namespace Models {
     statusActions: public_OrderStatusHistory[];
     usersCreated: public_User[];
     readonly [RelationKeys]?:
+      | 'carrierReturns'
       | 'createdBy'
       | 'exchanges'
       | 'orders'
@@ -551,6 +726,7 @@ export declare const models: {
   public: {
     AuthThrottle: Models.public_AuthThrottle;
     Order: Models.public_Order;
+    OrderCarrierReturn: Models.public_OrderCarrierReturn;
     OrderExchange: Models.public_OrderExchange;
     OrderItem: Models.public_OrderItem;
     OrderStatusHistory: Models.public_OrderStatusHistory;
@@ -791,6 +967,100 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'Order';
                     readonly columns: readonly ['preparedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly OrderCarrierReturn: {
+              columns: {
+                readonly actorId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly orderId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly returnedItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'OrderCarrierReturn_actorId_idx_a58f6b4b';
+                  readonly prefix: 'OrderCarrierReturn_actorId_idx';
+                  readonly columns: readonly ['actorId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OrderCarrierReturn_orderId_createdAt_idx_cf5e070a';
+                  readonly prefix: 'OrderCarrierReturn_orderId_createdAt_idx';
+                  readonly columns: readonly ['orderId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'OrderCarrierReturn_orderId_idx_d284871b';
+                  readonly prefix: 'OrderCarrierReturn_orderId_idx';
+                  readonly columns: readonly ['orderId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrderCarrierReturn';
+                    readonly columns: readonly ['orderId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'OrderCarrierReturn';
+                    readonly columns: readonly ['actorId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -1459,6 +1729,8 @@ type ContractBase = Omit<
                 'SHIPPED',
                 'DELIVERED',
                 'CANCELLED',
+                'CANCELLED_AFTER_SHIPMENT',
+                'RETURNED',
               ];
             };
             readonly ReductionType: {
@@ -1491,6 +1763,10 @@ type ContractBase = Omit<
       readonly model: 'AuthThrottle';
     };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
+    readonly OrderCarrierReturn: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'OrderCarrierReturn';
+    };
     readonly OrderExchange: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'OrderExchange';
@@ -1657,6 +1933,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly carrierReturns: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderCarrierReturn';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
               readonly commercial: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -1729,6 +2016,73 @@ type ContractBase = Omit<
                 readonly totalAmount: { readonly column: 'totalAmount' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly wilaya: { readonly column: 'wilaya' };
+              };
+            };
+          };
+          readonly OrderCarrierReturn: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly returnedItems: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'OrderCarrierReturn';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly notes: { readonly column: 'notes' };
+                readonly orderId: { readonly column: 'orderId' };
+                readonly returnedItems: { readonly column: 'returnedItems' };
               };
             };
           };
@@ -2232,6 +2586,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly carrierReturns: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'OrderCarrierReturn';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
               readonly createdBy: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -2346,6 +2711,11 @@ type ContractBase = Omit<
               { readonly name: 'SHIPPED'; readonly value: 'SHIPPED' },
               { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
               { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+              {
+                readonly name: 'CANCELLED_AFTER_SHIPMENT';
+                readonly value: 'CANCELLED_AFTER_SHIPMENT';
+              },
+              { readonly name: 'RETURNED'; readonly value: 'RETURNED' },
             ];
           };
           readonly ReductionType: {
@@ -2375,6 +2745,11 @@ type ContractBase = Omit<
             { readonly name: 'SHIPPED'; readonly value: 'SHIPPED' },
             { readonly name: 'DELIVERED'; readonly value: 'DELIVERED' },
             { readonly name: 'CANCELLED'; readonly value: 'CANCELLED' },
+            {
+              readonly name: 'CANCELLED_AFTER_SHIPMENT';
+              readonly value: 'CANCELLED_AFTER_SHIPMENT';
+            },
+            { readonly name: 'RETURNED'; readonly value: 'RETURNED' },
           ];
           readonly ReductionType: readonly [
             { readonly name: 'PERCENTAGE'; readonly value: 'PERCENTAGE' },
@@ -2479,6 +2854,18 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'Order';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'OrderCarrierReturn';
+            readonly field: 'createdAt';
             readonly namespace: 'public';
           };
         },

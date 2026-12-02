@@ -9,6 +9,7 @@ import { orderKeys } from "@/lib/query/keys";
 import {
   ORDER_STATUS_BADGES,
   ORDER_STATUS_LABELS,
+  ORDER_STATUS_OPTIONS,
   formatDate,
   formatDateTime,
   formatPrice,
@@ -29,6 +30,10 @@ function readErrorMessage(payload: unknown, fallback: string) {
 
 function isCancellable(order: ClientOrder) {
   return CANCELLABLE_STATUSES.includes(order.status);
+}
+
+function isPostShipmentCancellable(order: ClientOrder) {
+  return order.status === "SHIPPED";
 }
 
 function hasExchange(order: ClientOrder) {
@@ -59,25 +64,50 @@ function ExchangeHistory({ order }: { order: ClientOrder }) {
   );
 }
 
-function OrderActions({ order, onDetail, onCancel }: {
+function CarrierReturnHistory({ order }: { order: ClientOrder }) {
+  if (!order.carrierReturns?.length) return null;
+  return (
+    <section style={{ marginTop: "1.25rem" }}>
+      <h3 style={{ marginBottom: ".75rem" }}>Retours transporteur</h3>
+      {order.carrierReturns.map((carrierReturn) => (
+        <article key={carrierReturn.id} className="card" style={{ padding: "1rem", marginBottom: ".75rem" }}>
+          <strong>{formatDateTime(carrierReturn.createdAt)}</strong>
+          <span className="muted"> — {carrierReturn.actor?.name || carrierReturn.actor?.username || "Utilisateur archivé"}</span>
+          <dl className="detail-list" style={{ marginTop: ".7rem" }}>
+            <div>
+              <dt>Inspection</dt>
+              <dd>{carrierReturn.returnedItems.map((item) => `${item.productName} ×${item.returnedQuantity} (${item.sellableQuantity} remis en stock${item.returnedQuantity > item.sellableQuantity ? ", reste non vendable" : ""})`).join(", ")}</dd>
+            </div>
+            {carrierReturn.notes ? <div><dt>Note interne</dt><dd>{carrierReturn.notes}</dd></div> : null}
+          </dl>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function OrderActions({ order, onDetail, onCancel, onCancelAfterShipment }: {
   order: ClientOrder;
   onDetail: () => void;
   onCancel: () => void;
+  onCancelAfterShipment: () => void;
 }) {
   return (
     <div className="table-card-actions" style={{ justifyContent: "flex-end" }}>
       <button type="button" className="button-secondary button-small" onClick={onDetail}>Détail</button>
       {isCancellable(order) ? <button type="button" className="button-danger button-small" onClick={onCancel}>Annuler</button> : null}
+      {isPostShipmentCancellable(order) ? <button type="button" className="button-danger button-small" onClick={onCancelAfterShipment}>Annulation client</button> : null}
     </div>
   );
 }
 
-function OrderSection({ title, orders, emptyText, onDetail, onCancel }: {
+function OrderSection({ title, orders, emptyText, onDetail, onCancel, onCancelAfterShipment }: {
   title: string;
   orders: ClientOrder[];
   emptyText: string;
   onDetail: (order: ClientOrder) => void;
   onCancel: (order: ClientOrder) => void;
+  onCancelAfterShipment: (order: ClientOrder) => void;
 }) {
   return (
     <section className="card">
@@ -94,7 +124,7 @@ function OrderSection({ title, orders, emptyText, onDetail, onCancel }: {
                   <td><strong>{formatPrice(order.totalAmount)}</strong></td>
                   <td><span className={ORDER_STATUS_BADGES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</span></td>
                   <td>{formatDate(order.createdAt)}</td>
-                  <td><OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} /></td>
+                  <td><OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} onCancelAfterShipment={() => onCancelAfterShipment(order)} /></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -103,7 +133,7 @@ function OrderSection({ title, orders, emptyText, onDetail, onCancel }: {
             <article key={order.id} className="table-card">
               <div className="table-card-header"><div className="table-card-title-group"><span className="table-card-id">#{order.id}</span><h3 className="table-card-title">{order.customerName}</h3><span className="muted">{order.wilaya} — {order.commune}</span>{hasExchange(order) && order.status === "PENDING" ? <span className="badge badge-warning">À reconfirmer</span> : null}</div><span className={ORDER_STATUS_BADGES[order.status]}>{ORDER_STATUS_LABELS[order.status]}</span></div>
               <div className="table-card-grid"><div className="table-card-field"><span className="table-card-label">Montant</span><span className="table-card-value table-card-price">{formatPrice(order.totalAmount)}</span></div><div className="table-card-field"><span className="table-card-label">Date</span><span className="table-card-value">{formatDate(order.createdAt)}</span></div></div>
-              <OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} />
+              <OrderActions order={order} onDetail={() => onDetail(order)} onCancel={() => onCancel(order)} onCancelAfterShipment={() => onCancelAfterShipment(order)} />
             </article>
           ))}</div>
         </div>
@@ -120,24 +150,30 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<ClientOrder | null>(null);
+  const [status, setStatus] = useState<ClientOrder["status"] | "">("");
   const [cancelCandidate, setCancelCandidate] = useState<ClientOrder | null>(null);
+  const [cancelAfterShipmentCandidate, setCancelAfterShipmentCandidate] = useState<ClientOrder | null>(null);
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState("");
 
+  const todayFilters = { limit: PAGE_SIZE, bucket: "today" as const, status: status || undefined };
+  const earlierFilters = { limit: PAGE_SIZE, bucket: "earlier" as const, status: status || undefined };
+  const useInitialData = status === "";
+
   const todayQuery = useInfiniteQuery({
-    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", { limit: PAGE_SIZE, bucket: "today" }),
-    queryFn: ({ pageParam }) => buildOrderListQueryFn({ limit: PAGE_SIZE, bucket: "today" }, pageParam)(),
+    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", todayFilters),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn(todayFilters, pageParam)(),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    initialData: { pages: [{ data: initialTodayOrders, nextCursor: null }], pageParams: [undefined as number | undefined] },
+    initialData: useInitialData ? { pages: [{ data: initialTodayOrders, nextCursor: null }], pageParams: [undefined as number | undefined] } : undefined,
     staleTime: 30_000, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnReconnect: true,
   });
   const earlierQuery = useInfiniteQuery({
-    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", { limit: PAGE_SIZE, bucket: "earlier" }),
-    queryFn: ({ pageParam }) => buildOrderListQueryFn({ limit: PAGE_SIZE, bucket: "earlier" }, pageParam)(),
+    queryKey: orderKeys.list(currentUserId, "COMMERCIAL", earlierFilters),
+    queryFn: ({ pageParam }) => buildOrderListQueryFn(earlierFilters, pageParam)(),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    initialData: { pages: [{ data: initialEarlierOrders, nextCursor: initialEarlierNextCursor }], pageParams: [undefined as number | undefined] },
+    initialData: useInitialData ? { pages: [{ data: initialEarlierOrders, nextCursor: initialEarlierNextCursor }], pageParams: [undefined as number | undefined] } : undefined,
     staleTime: 30_000, refetchInterval: 30_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnReconnect: true,
   });
 
@@ -156,22 +192,41 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
       const response = await fetch(`/api/v1/orders/${cancelCandidate.id}/cancel`, { method: "PATCH" });
       const payload = await response.json().catch(() => null);
       if (!response.ok) { setActionError(readErrorMessage(payload, "La commande n’a pas pu être annulée.")); return; }
-      const id = cancelCandidate.id;
       setCancelCandidate(null); setSelected(null);
       await refreshBothSections(); router.refresh();
-      void id;
+    } catch { setActionError("Une erreur inattendue est survenue."); } finally { setActionPending(false); }
+  }
+
+  async function cancelAfterShipment() {
+    if (!cancelAfterShipmentCandidate) return;
+    setActionPending(true); setActionError("");
+    try {
+      const response = await fetch(`/api/v1/orders/${cancelAfterShipmentCandidate.id}/cancel-after-shipment`, { method: "PATCH" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) { setActionError(readErrorMessage(payload, "L’annulation client n’a pas pu être enregistrée.")); return; }
+      setCancelAfterShipmentCandidate(null); setSelected(null);
+      await refreshBothSections(); router.refresh();
     } catch { setActionError("Une erreur inattendue est survenue."); } finally { setActionPending(false); }
   }
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
     {todayQuery.isError || earlierQuery.isError ? <p className="form-error" role="alert">Impossible d’actualiser les commandes.</p> : null}
     {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
-    <OrderSection title="Commandes d’aujourd’hui" orders={todayOrders} emptyText="Aucune commande aujourd’hui." onDetail={setSelected} onCancel={setCancelCandidate} />
-    <OrderSection title="Commandes antérieures" orders={earlierOrders} emptyText="Aucune commande antérieure." onDetail={setSelected} onCancel={setCancelCandidate} />
+    <label className="field" style={{ maxWidth: "320px" }}>
+      <span>Statut</span>
+      <select aria-label="Filtrer par statut" value={status} onChange={(event) => setStatus(event.target.value as ClientOrder["status"] | "")}>
+        <option value="">Tous les statuts</option>
+        {ORDER_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+    <OrderSection title="Commandes d’aujourd’hui" orders={todayOrders} emptyText="Aucune commande aujourd’hui." onDetail={setSelected} onCancel={setCancelCandidate} onCancelAfterShipment={setCancelAfterShipmentCandidate} />
+    <OrderSection title="Commandes antérieures" orders={earlierOrders} emptyText="Aucune commande antérieure." onDetail={setSelected} onCancel={setCancelCandidate} onCancelAfterShipment={setCancelAfterShipmentCandidate} />
     {earlierQuery.hasNextPage ? <div className="actions-row"><button type="button" className="button-secondary" onClick={() => earlierQuery.fetchNextPage()} disabled={earlierQuery.isFetchingNextPage}>{earlierQuery.isFetchingNextPage ? "Chargement…" : "Charger plus"}</button></div> : null}
 
     {cancelCandidate ? <div role="presentation" onClick={() => !actionPending && setCancelCandidate(null)} style={{ position: "fixed", inset: 0, background: "#17203399", display: "grid", placeItems: "center", padding: "1.5rem", zIndex: 40 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="card" style={{ maxWidth: "460px", width: "100%" }}><h2>Annuler la commande #{cancelCandidate.id} ?</h2><p className="muted">Cette action est définitive. Les articles d’une commande expédiée ou livrée ne seront pas remis automatiquement en stock.</p>{actionError ? <p className="form-error">{actionError}</p> : null}<div className="actions-row" style={{ justifyContent: "flex-end" }}><button type="button" className="button-secondary" disabled={actionPending} onClick={() => setCancelCandidate(null)}>Retour</button><button type="button" className="button-danger" disabled={actionPending} onClick={cancelOrder}>{actionPending ? "Annulation…" : "Annuler"}</button></div></div></div> : null}
 
-    {selected ? <div role="presentation" onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(17, 24, 39, 0.72)", display: "grid", placeItems: "center", padding: "1.25rem", zIndex: 100 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} style={{ background: "#fff", borderRadius: "16px", width: "min(100%, 650px)", maxHeight: "88vh", overflowY: "auto", padding: "1.75rem" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}><div><p className="eyebrow" style={{ margin: 0 }}>Détail de la commande #{selected.id}</p><h2 style={{ margin: ".25rem 0" }}>{selected.customerName}</h2><p className="muted" style={{ margin: 0 }}>Créée le {formatDateTime(selected.createdAt)}</p></div><span className={ORDER_STATUS_BADGES[selected.status]}>{ORDER_STATUS_LABELS[selected.status]}</span></div><dl className="detail-list" style={{ marginTop: "1rem" }}><div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div><div><dt>Adresse</dt><dd>{selected.wilaya} — {selected.commune}</dd></div><div><dt>Notes</dt><dd>{selected.notes || "Aucune remarque."}</dd></div></dl><div className="table-wrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>{selected.items.map((item) => <tr key={item.id}><td>{item.productName}</td><td>{item.quantity}</td><td>{formatPrice(item.unitPrice)}</td><td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td></tr>)}</tbody></table></div><div className="cart-total" style={{ marginTop: "1rem" }}><span>Total</span><span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span></div>{selectedFinancials?.hasReduction ? <p className="muted">{formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)} : − {formatPrice(selectedFinancials.reductionAmount)}</p> : null}<ExchangeHistory order={selected} /><div className="actions-row" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>{isCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelCandidate(selected)}>Annuler</button> : null}<button type="button" className="button-secondary" onClick={() => setSelected(null)}>Fermer</button></div></div></div> : null}
+    {cancelAfterShipmentCandidate ? <div role="presentation" onClick={() => !actionPending && setCancelAfterShipmentCandidate(null)} style={{ position: "fixed", inset: 0, background: "#17203399", display: "grid", placeItems: "center", padding: "1.5rem", zIndex: 40 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="card" style={{ maxWidth: "460px", width: "100%" }}><h2>Annulation client — Commande #{cancelAfterShipmentCandidate.id} ?</h2><p className="muted">Le colis est déjà expédié. Le stock ne sera restauré qu’à sa réception et après inspection.</p>{actionError ? <p className="form-error">{actionError}</p> : null}<div className="actions-row" style={{ justifyContent: "flex-end" }}><button type="button" className="button-secondary" disabled={actionPending} onClick={() => setCancelAfterShipmentCandidate(null)}>Retour</button><button type="button" className="button-danger" disabled={actionPending} onClick={cancelAfterShipment}>{actionPending ? "Enregistrement…" : "Enregistrer l’annulation client"}</button></div></div></div> : null}
+
+    {selected ? <div role="presentation" onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(17, 24, 39, 0.72)", display: "grid", placeItems: "center", padding: "1.25rem", zIndex: 100 }}><div role="dialog" aria-modal="true" aria-label={`Détail de la commande #${selected.id}`} onClick={(event) => event.stopPropagation()} style={{ background: "#fff", borderRadius: "16px", width: "min(100%, 650px)", maxHeight: "88vh", overflowY: "auto", padding: "1.75rem" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}><div><p className="eyebrow" style={{ margin: 0 }}>Détail de la commande #{selected.id}</p><h2 style={{ margin: ".25rem 0" }}>{selected.customerName}</h2><p className="muted" style={{ margin: 0 }}>Créée le {formatDateTime(selected.createdAt)}</p></div><span className={ORDER_STATUS_BADGES[selected.status]}>{ORDER_STATUS_LABELS[selected.status]}</span></div><dl className="detail-list" style={{ marginTop: "1rem" }}><div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div><div><dt>Adresse</dt><dd>{selected.wilaya} — {selected.commune}</dd></div><div><dt>Notes</dt><dd>{selected.notes || "Aucune remarque."}</dd></div></dl><div className="table-wrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>{selected.items.map((item) => <tr key={item.id}><td>{item.productName}</td><td>{item.quantity}</td><td>{formatPrice(item.unitPrice)}</td><td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td></tr>)}</tbody></table></div><div className="cart-total" style={{ marginTop: "1rem" }}><span>Total</span><span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span></div>{selectedFinancials?.hasReduction ? <p className="muted">{formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)} : − {formatPrice(selectedFinancials.reductionAmount)}</p> : null}<ExchangeHistory order={selected} /><CarrierReturnHistory order={selected} /><div className="actions-row" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>{isCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelCandidate(selected)}>Annuler</button> : null}{isPostShipmentCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelAfterShipmentCandidate(selected)}>Annulation client</button> : null}<button type="button" className="button-secondary" onClick={() => setSelected(null)}>Fermer</button></div></div></div> : null}
   </div>;
 }

@@ -9,6 +9,8 @@ const STATUS_LABELS: Record<SafeOrder["status"], string> = {
   SHIPPED: "Expédiée",
   DELIVERED: "Livrée",
   CANCELLED: "Annulée",
+  CANCELLED_AFTER_SHIPMENT: "Annulée après expédition",
+  RETURNED: "Retournée",
 };
 
 function pad(value: number) {

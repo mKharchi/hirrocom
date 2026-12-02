@@ -1,0 +1,784 @@
+[
+  {
+    "id": "dropCheckConstraint.Order.Order_status_check_d576a3d8",
+    "label": "Drop check constraint \"Order_status_check_d576a3d8\" on \"Order\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_d576a3d8",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_d576a3d8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_d576a3d8",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"Order_status_check_d576a3d8\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"Order_status_check_d576a3d8\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" DROP CONSTRAINT \"Order_status_check_d576a3d8\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Order_status_check_d576a3d8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_d576a3d8",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_d576a3d8\" on \"Order\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderExchange.OrderExchange_nextStatus_check_c9cc4de8",
+    "label": "Drop check constraint \"OrderExchange_nextStatus_check_c9cc4de8\" on \"OrderExchange\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderExchange_nextStatus_check_c9cc4de8",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderExchange_nextStatus_check_c9cc4de8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderExchange_nextStatus_check_c9cc4de8\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderExchange_nextStatus_check_c9cc4de8\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\" DROP CONSTRAINT \"OrderExchange_nextStatus_check_c9cc4de8\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderExchange_nextStatus_check_c9cc4de8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderExchange_nextStatus_check_c9cc4de8\" on \"OrderExchange\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderExchange.OrderExchange_previousStatus_check_e2723c07",
+    "label": "Drop check constraint \"OrderExchange_previousStatus_check_e2723c07\" on \"OrderExchange\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderExchange_previousStatus_check_e2723c07",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderExchange_previousStatus_check_e2723c07\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderExchange_previousStatus_check_e2723c07\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderExchange_previousStatus_check_e2723c07\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\" DROP CONSTRAINT \"OrderExchange_previousStatus_check_e2723c07\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderExchange_previousStatus_check_e2723c07\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderExchange_previousStatus_check_e2723c07\" on \"OrderExchange\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderStatusHistory.OrderStatusHistory_nextStatus_check_c9cc4de8",
+    "label": "Drop check constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" on \"OrderStatusHistory\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_nextStatus_check_c9cc4de8",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" DROP CONSTRAINT \"OrderStatusHistory_nextStatus_check_c9cc4de8\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_c9cc4de8",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_c9cc4de8\" on \"OrderStatusHistory\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.OrderStatusHistory.OrderStatusHistory_previousStatus_check_e2723c07",
+    "label": "Drop check constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" on \"OrderStatusHistory\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_previousStatus_check_e2723c07",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"OrderStatusHistory_previousStatus_check_e2723c07\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" DROP CONSTRAINT \"OrderStatusHistory_previousStatus_check_e2723c07\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_e2723c07",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_e2723c07\" on \"OrderStatusHistory\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.OrderCarrierReturn",
+    "label": "Create table \"OrderCarrierReturn\"",
+    "summary": "Creates table \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OrderCarrierReturn\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OrderCarrierReturn\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"OrderCarrierReturn\"",
+        "sql": "CREATE TABLE \"public\".\"OrderCarrierReturn\" (\n  \"actorId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"notes\" text,\n  \"orderId\" int4 NOT NULL,\n  \"returnedItems\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"OrderCarrierReturn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OrderCarrierReturn\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.Order_status_check_1d6cff6c",
+    "label": "Add check constraint \"Order_status_check_1d6cff6c\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_status_check_1d6cff6c",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_status_check_1d6cff6c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_status_check_1d6cff6c",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_status_check_1d6cff6c\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Order_status_check_1d6cff6c\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"Order_status_check_1d6cff6c\" CHECK (\"status\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Order_status_check_1d6cff6c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Order_status_check_1d6cff6c",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderExchange.OrderExchange_nextStatus_check_8700361f",
+    "label": "Add check constraint \"OrderExchange_nextStatus_check_8700361f\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderExchange_nextStatus_check_8700361f",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderExchange_nextStatus_check_8700361f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_nextStatus_check_8700361f",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderExchange_nextStatus_check_8700361f\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderExchange_nextStatus_check_8700361f\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\" ADD CONSTRAINT \"OrderExchange_nextStatus_check_8700361f\" CHECK (\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderExchange_nextStatus_check_8700361f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderExchange_nextStatus_check_8700361f",
+          "public",
+          "\"public\".\"OrderExchange\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderExchange.OrderExchange_previousStatus_check_ea7ec9eb",
+    "label": "Add check constraint \"OrderExchange_previousStatus_check_ea7ec9eb\" on \"OrderExchange\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderExchange_previousStatus_check_ea7ec9eb",
+        "table": "OrderExchange"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderExchange_previousStatus_check_ea7ec9eb\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderExchange_previousStatus_check_ea7ec9eb",
+          "public",
+          "\"public\".\"OrderExchange\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderExchange_previousStatus_check_ea7ec9eb\" on \"OrderExchange\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderExchange_previousStatus_check_ea7ec9eb\"",
+        "sql": "ALTER TABLE \"public\".\"OrderExchange\" ADD CONSTRAINT \"OrderExchange_previousStatus_check_ea7ec9eb\" CHECK (\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderExchange_previousStatus_check_ea7ec9eb\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderExchange_previousStatus_check_ea7ec9eb",
+          "public",
+          "\"public\".\"OrderExchange\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderStatusHistory.OrderStatusHistory_nextStatus_check_8700361f",
+    "label": "Add check constraint \"OrderStatusHistory_nextStatus_check_8700361f\" on \"OrderStatusHistory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_nextStatus_check_8700361f",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_nextStatus_check_8700361f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_8700361f",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_nextStatus_check_8700361f\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderStatusHistory_nextStatus_check_8700361f\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" ADD CONSTRAINT \"OrderStatusHistory_nextStatus_check_8700361f\" CHECK (\"nextStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderStatusHistory_nextStatus_check_8700361f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_nextStatus_check_8700361f",
+          "public",
+          "\"public\".\"OrderStatusHistory\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderStatusHistory.OrderStatusHistory_previousStatus_check_ea7ec9eb",
+    "label": "Add check constraint \"OrderStatusHistory_previousStatus_check_ea7ec9eb\" on \"OrderStatusHistory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "OrderStatusHistory_previousStatus_check_ea7ec9eb",
+        "table": "OrderStatusHistory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OrderStatusHistory_previousStatus_check_ea7ec9eb\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_ea7ec9eb",
+          "public",
+          "\"public\".\"OrderStatusHistory\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OrderStatusHistory_previousStatus_check_ea7ec9eb\" on \"OrderStatusHistory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"OrderStatusHistory_previousStatus_check_ea7ec9eb\"",
+        "sql": "ALTER TABLE \"public\".\"OrderStatusHistory\" ADD CONSTRAINT \"OrderStatusHistory_previousStatus_check_ea7ec9eb\" CHECK (\"previousStatus\" IN ('PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'CANCELLED_AFTER_SHIPMENT', 'RETURNED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"OrderStatusHistory_previousStatus_check_ea7ec9eb\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "OrderStatusHistory_previousStatus_check_ea7ec9eb",
+          "public",
+          "\"public\".\"OrderStatusHistory\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderCarrierReturn.OrderCarrierReturn_actorId_idx_a58f6b4b",
+    "label": "Create index \"OrderCarrierReturn_actorId_idx_a58f6b4b\" on \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderCarrierReturn_actorId_idx_a58f6b4b",
+        "table": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderCarrierReturn_actorId_idx_a58f6b4b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_actorId_idx_a58f6b4b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderCarrierReturn_actorId_idx_a58f6b4b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderCarrierReturn_actorId_idx_a58f6b4b\"",
+        "sql": "CREATE INDEX \"OrderCarrierReturn_actorId_idx_a58f6b4b\" ON \"public\".\"OrderCarrierReturn\" (\"actorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderCarrierReturn_actorId_idx_a58f6b4b\" exists on \"OrderCarrierReturn\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_actorId_idx_a58f6b4b\"",
+          "i",
+          "I",
+          "\"public\".\"OrderCarrierReturn\"",
+          "btree",
+          "[\"actorId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderCarrierReturn.OrderCarrierReturn_orderId_createdAt_idx_cf5e070a",
+    "label": "Create index \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\" on \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderCarrierReturn_orderId_createdAt_idx_cf5e070a",
+        "table": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\"",
+        "sql": "CREATE INDEX \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\" ON \"public\".\"OrderCarrierReturn\" (\"orderId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\" exists on \"OrderCarrierReturn\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_orderId_createdAt_idx_cf5e070a\"",
+          "i",
+          "I",
+          "\"public\".\"OrderCarrierReturn\"",
+          "btree",
+          "[\"orderId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.OrderCarrierReturn.OrderCarrierReturn_orderId_idx_d284871b",
+    "label": "Create index \"OrderCarrierReturn_orderId_idx_d284871b\" on \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OrderCarrierReturn_orderId_idx_d284871b",
+        "table": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OrderCarrierReturn_orderId_idx_d284871b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_orderId_idx_d284871b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OrderCarrierReturn_orderId_idx_d284871b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"OrderCarrierReturn_orderId_idx_d284871b\"",
+        "sql": "CREATE INDEX \"OrderCarrierReturn_orderId_idx_d284871b\" ON \"public\".\"OrderCarrierReturn\" (\"orderId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OrderCarrierReturn_orderId_idx_d284871b\" exists on \"OrderCarrierReturn\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"OrderCarrierReturn_orderId_idx_d284871b\"",
+          "i",
+          "I",
+          "\"public\".\"OrderCarrierReturn\"",
+          "btree",
+          "[\"orderId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.OrderCarrierReturn.OrderCarrierReturn_orderId_fkey",
+    "label": "Add foreign key \"OrderCarrierReturn_orderId_fkey\" on \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "OrderCarrierReturn_orderId_fkey",
+        "table": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"OrderCarrierReturn_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderCarrierReturn_orderId_fkey",
+          "public",
+          "\"public\".\"OrderCarrierReturn\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"OrderCarrierReturn_orderId_fkey\" on \"OrderCarrierReturn\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"OrderCarrierReturn_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"OrderCarrierReturn\"\nADD CONSTRAINT \"OrderCarrierReturn_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"Order\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"OrderCarrierReturn_orderId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "OrderCarrierReturn_orderId_fkey",
+          "public",
+          "\"public\".\"OrderCarrierReturn\"",
+          "f",
+          "[\"orderId\"]",
+          "\"public\".\"Order\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.OrderCarrierReturn.OrderCarrierReturn_actorId_fkey",
+    "label": "Add foreign key \"OrderCarrierReturn_actorId_fkey\" on \"OrderCarrierReturn\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "OrderCarrierReturn_actorId_fkey",
+        "table": "OrderCarrierReturn"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"OrderCarrierReturn_actorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OrderCarrierReturn_actorId_fkey",
+          "public",
+          "\"public\".\"OrderCarrierReturn\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"OrderCarrierReturn_actorId_fkey\" on \"OrderCarrierReturn\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"OrderCarrierReturn_actorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"OrderCarrierReturn\"\nADD CONSTRAINT \"OrderCarrierReturn_actorId_fkey\"\nFOREIGN KEY (\"actorId\")\nREFERENCES \"public\".\"User\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"OrderCarrierReturn_actorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "OrderCarrierReturn_actorId_fkey",
+          "public",
+          "\"public\".\"OrderCarrierReturn\"",
+          "f",
+          "[\"actorId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

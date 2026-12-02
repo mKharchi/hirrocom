@@ -1,7 +1,9 @@
 import { or } from "@prisma/orm-postgres/orm-client";
 import { db } from "@/prisma/db";
 import type {
+  SafeCarrierReturnItem,
   SafeOrder,
+  SafeOrderCarrierReturn,
   SafeOrderExchange,
   SafeOrderExchangeReturn,
   SafeOrderItem,
@@ -11,12 +13,15 @@ import {
   createOrderSchema,
   exchangeOrderSchema,
   notesSchema,
+  receiveReturnSchema,
   type CreateOrderInput,
   type ExchangeOrderInput,
+  type ReceiveReturnInput,
 } from "./validation";
 import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
-import { canCancelOrders, canExchangeOrders } from "@/lib/auth/permissions";
+import { canCancelOrders, canExchangeOrders, canReceiveReturn } from "@/lib/auth/permissions";
 import { getAlgiersDayBoundary } from "./date";
+import { CANCELLABLE_STATUSES } from "./status-meta";
 
 type OrderRow = {
   id: number;
@@ -55,6 +60,14 @@ type OrderRow = {
     replacementItems: string;
     previousTotalAmount: string;
     newTotalAmount: string;
+    createdAt: Date;
+  }[];
+  carrierReturns?: {
+    id: number;
+    actorId: number;
+    actor: (SafeOrderUser & { archivedUsername?: string | null }) | null;
+    returnedItems: string;
+    notes: string | null;
     createdAt: Date;
   }[];
   createdAt: Date;
@@ -117,6 +130,20 @@ function toSafeOrder(order: OrderRow): SafeOrder {
           ),
         }
       : {}),
+    ...(order.carrierReturns
+      ? {
+          carrierReturns: order.carrierReturns.map(
+            (cr): SafeOrderCarrierReturn => ({
+              id: cr.id,
+              actorId: cr.actorId,
+              actor: displayUser(cr.actor),
+              returnedItems: parseExchangeSnapshot<SafeCarrierReturnItem[]>(cr.returnedItems),
+              notes: cr.notes,
+              createdAt: cr.createdAt,
+            })
+          ),
+        }
+      : {}),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
   };
@@ -134,10 +161,15 @@ function withOrderIncludes(query: any, includeExchanges = false) {
       i.select("id", "productId", "productReference", "productName", "quantity", "unitPrice")
     );
   if (includeExchanges) {
-    result = result.include("exchanges", (e: any) =>
-      e.orderBy((exchange: any) => exchange.createdAt.desc())
-        .include("actor", (actor: any) => actor.select("id", "name", "username", "archivedUsername"))
-    );
+    result = result
+      .include("exchanges", (e: any) =>
+        e.orderBy((exchange: any) => exchange.createdAt.desc())
+          .include("actor", (actor: any) => actor.select("id", "name", "username", "archivedUsername"))
+      )
+      .include("carrierReturns", (cr: any) =>
+        cr.orderBy((r: any) => r.createdAt.desc())
+          .include("actor", (actor: any) => actor.select("id", "name", "username", "archivedUsername"))
+      );
   }
   return result;
 }
@@ -535,7 +567,9 @@ export async function cancelOrder(
   return db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
     if (!existing) return { ok: false as const, reason: "not_found" as const };
-    if (existing.status === "CANCELLED") return { ok: false as const, reason: "conflict" as const };
+    if (!CANCELLABLE_STATUSES.includes(existing.status)) {
+      return { ok: false as const, reason: "conflict" as const };
+    }
 
     const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
     if (!isManager && (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id)) {
@@ -810,5 +844,136 @@ export async function shipAllReadyOrders(actorId?: number): Promise<{
     }
 
     return { shippedIds, count: shippedIds.length };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Post-shipment carrier return workflow
+// ---------------------------------------------------------------------------
+
+export type CancelAfterShipmentResult =
+  | { ok: true; order: SafeOrder }
+  | { ok: false; reason: "not_found" | "conflict" | "forbidden" };
+
+/**
+ * Transition SHIPPED → CANCELLED_AFTER_SHIPMENT.
+ * Records that the client cancelled or refused the parcel after dispatch.
+ * Does NOT release stock — the parcel is still in transit.
+ * Same actor rules as cancelOrder: managers or the owning commercial.
+ */
+export async function cancelAfterShipment(
+  orderId: number,
+  actor: Actor
+): Promise<CancelAfterShipmentResult> {
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (existing.status !== "SHIPPED") return { ok: false as const, reason: "conflict" as const };
+
+    const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
+    if (!isManager && (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id)) {
+      return { ok: false as const, reason: "forbidden" as const };
+    }
+
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("SHIPPED"))
+      .updateAndCount({ status: "CANCELLED_AFTER_SHIPMENT" });
+    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+
+    await tx.orm.public.OrderStatusHistory.create({
+      orderId,
+      actorId: actor.id,
+      previousStatus: "SHIPPED",
+      nextStatus: "CANCELLED_AFTER_SHIPMENT",
+    });
+
+    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
+    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+  });
+}
+
+export type ReceiveReturnResult =
+  | { ok: true; order: SafeOrder }
+  | { ok: false; reason: "not_found" | "conflict" | "forbidden" | "invalid_quantities" };
+
+/**
+ * Transition CANCELLED_AFTER_SHIPMENT → RETURNED.
+ * Receives and inspects the carrier-returned parcel. Restocks only sellable
+ * units; never touches archived products. Creates an audit receipt record.
+ * Managers only (SUPERADMIN, ORDER_MANAGER, STOCK_MANAGER).
+ */
+export async function receiveReturn(
+  orderId: number,
+  actor: Actor,
+  input: ReceiveReturnInput
+): Promise<ReceiveReturnResult> {
+  const parsed = receiveReturnSchema.parse(input);
+
+  if (!canReceiveReturn({ id: actor.id, name: "", username: "", role: actor.role })) {
+    return { ok: false, reason: "forbidden" };
+  }
+
+  return db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (existing.status !== "CANCELLED_AFTER_SHIPMENT") {
+      return { ok: false as const, reason: "conflict" as const };
+    }
+
+    // Validate returned quantities against stored order lines
+    const orderItems = await tx.orm.public.OrderItem.where({ orderId }).all();
+    const quantityByProductId = new Map(orderItems.map((item) => [item.productId, item.quantity]));
+    for (const item of parsed.returnedItems) {
+      const orderedQty = quantityByProductId.get(item.productId);
+      if (orderedQty === undefined || item.returnedQuantity > orderedQty) {
+        return { ok: false as const, reason: "invalid_quantities" as const };
+      }
+    }
+
+    // Guard against concurrent duplicate receipt with a conditional update
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("CANCELLED_AFTER_SHIPMENT"))
+      .updateAndCount({ status: "RETURNED" });
+    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+
+    // Restock sellable units (non-archived products only, once)
+    for (const item of parsed.returnedItems) {
+      if (item.sellableQuantity === 0) continue;
+      await tx.execute(tx.raw.sql`
+        UPDATE "public"."Product"
+        SET "stockQuantity" = "stockQuantity" + ${item.sellableQuantity},
+            "isAvailable" = CASE WHEN "stockQuantity" = 0 THEN true ELSE "isAvailable" END
+        WHERE "id" = ${item.productId} AND "archivedAt" IS NULL
+      `.affectedCount().build());
+    }
+
+    // Build snapshot for the receipt record
+    const receiptItems: SafeCarrierReturnItem[] = parsed.returnedItems.map((item) => {
+      const orderItem = orderItems.find((oi) => oi.productId === item.productId)!;
+      return {
+        productId: item.productId,
+        productReference: orderItem.productReference,
+        productName: orderItem.productName,
+        returnedQuantity: item.returnedQuantity,
+        sellableQuantity: item.sellableQuantity,
+      };
+    });
+
+    await tx.orm.public.OrderCarrierReturn.create({
+      orderId,
+      actorId: actor.id,
+      returnedItems: JSON.stringify(receiptItems),
+      notes: parsed.notes ?? null,
+    });
+
+    await tx.orm.public.OrderStatusHistory.create({
+      orderId,
+      actorId: actor.id,
+      previousStatus: "CANCELLED_AFTER_SHIPMENT",
+      nextStatus: "RETURNED",
+    });
+
+    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId }), true).first();
+    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
   });
 }

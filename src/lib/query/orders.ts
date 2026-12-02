@@ -1,10 +1,12 @@
 import type { UserRole } from "@/lib/auth/types";
-import type { SafeOrder } from "@/lib/orders/types";
+import type { SafeOrder, SerializedOrderCarrierReturn, SerializedOrderExchange } from "@/lib/orders/types";
 import { buildOrderParams, orderKeys } from "./keys";
 
-export type OrderListItem = Omit<SafeOrder, "createdAt" | "updatedAt"> & {
+export type OrderListItem = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges" | "carrierReturns"> & {
   createdAt: string;
   updatedAt: string;
+  exchanges?: SerializedOrderExchange[];
+  carrierReturns?: SerializedOrderCarrierReturn[];
   subtotalAmount?: string | number | null;
   reductionType?: string | null;
   reductionValue?: string | number | null;

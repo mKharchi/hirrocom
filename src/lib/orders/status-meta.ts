@@ -8,6 +8,8 @@ export const STATUS_ORDER: OrderStatus[] = [
   "SHIPPED",
   "DELIVERED",
   "CANCELLED",
+  "CANCELLED_AFTER_SHIPMENT",
+  "RETURNED",
 ];
 
 export const STATUS_META: Record<
@@ -16,15 +18,15 @@ export const STATUS_META: Record<
 > = {
   PENDING: {
     label: "En attente",
-    background: "#f2f4f7",
-    color: "#667085",
-    border: "#d0d5dd",
+    background: "#fff0c2",
+    color: "#7a3e00",
+    border: "#e8a317",
   },
   CONFIRMED: {
     label: "Confirmée",
-    background: "#e8eef8",
-    color: "#2854c5",
-    border: "#c6d5f1",
+    background: "#e6f8ee",
+    color: "#087443",
+    border: "#9bd8b5",
   },
   PREPARING: {
     label: "En préparation",
@@ -56,8 +58,24 @@ export const STATUS_META: Record<
     color: "#667085",
     border: "#d0d5dd",
   },
+  CANCELLED_AFTER_SHIPMENT: {
+    label: "Annulée après expédition",
+    background: "#fff0e6",
+    color: "#9a3412",
+    border: "#fdc9a3",
+  },
+  RETURNED: {
+    label: "Retournée",
+    background: "#fdf4ff",
+    color: "#6b21a8",
+    border: "#e9c8f9",
+  },
 };
 
-export const CANCELLABLE_STATUSES: OrderStatus[] = STATUS_ORDER.filter(
-  (status) => status !== "CANCELLED"
-);
+/** Statuses from which a standard (pre-shipment) cancellation is allowed. */
+export const CANCELLABLE_STATUSES: OrderStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "PREPARING",
+  "READY",
+];
