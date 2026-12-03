@@ -265,7 +265,7 @@ export async function listNotifications(
         : n.recipientId.eq(recipientId)
     )
     .include("actor", (a) => a.select("id", "name", "username", "archivedUsername"))
-    .orderBy([(n) => n.createdAt.desc(), (n) => n.id.desc()]);
+    .orderBy((n) => n.id.desc());
 
   if (options.cursor) {
     query = query.cursor({ id: options.cursor });

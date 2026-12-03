@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       return apiError(422, ownership.message);
     }
 
-    const result = await createOrder(input, ownership.commercialId);
+    const result = await createOrder(input, ownership.commercialId, user.id);
 
     if (!result.ok) {
       return apiError(409, "Un ou plusieurs produits ne sont plus disponibles.", {

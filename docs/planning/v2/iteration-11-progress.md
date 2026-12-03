@@ -62,3 +62,34 @@ Plan reference: [iteration-11.md](./iteration-11.md)
 
 ### Next step
 - **Step 3**: Wire transactional notification triggers into all order lifecycle mutations and add integration tests.
+
+---
+
+## Step 3 — Wire Transactional Notification Triggers into Order Mutations (`Completed`)
+
+### What was done
+1. **Transactional Notification Triggers (`src/lib/orders/service.ts` & `src/app/api/v1/orders/route.ts`)**:
+   - Added `actorId` parameter (defaulting to `commercialId`) to `createOrder()` and passed `user.id` from `POST /api/v1/orders`:
+     - Emits `ORDER_CREATED` to all active `SUPERADMIN`s (`excludeActor: true`).
+     - Emits `ORDER_CREATED` (`"Nouvelle commande attribuée #id"`) to the assigned active `COMMERCIAL` when created by a manager (`actorId !== commercialId`).
+   - Wrapped `claimOrder`, `markOrderReady`, and `shipOrder` in `db.transaction` alongside `confirmOrder`, `shipAllReadyOrders` (also updated its `OrderStatusHistory` insert to use `tx`), `receiveReturn`, and `exchangeOrder`:
+     - Emits `ORDER_STATUS_CHANGED` to the owning active `COMMERCIAL` (when `actorId !== order.commercialId`).
+     - Kept `exchangeOrder` scoped to the owning `COMMERCIAL` only (no `SUPERADMIN` alert) and `editNotes` silent.
+   - Updated `cancelOrder` and `cancelAfterShipment`:
+     - When `actor.role === "COMMERCIAL"`, emits `ORDER_CANCELLED` to all active `SUPERADMIN`s (distinguishing pre-shipment cancellation vs post-shipment client cancellation).
+     - When cancelled by a manager, emits `ORDER_STATUS_CHANGED` to the owning active `COMMERCIAL`.
+   - Added post-commit `dispatchCommittedNotifications` hook calling `dispatchExternalNotificationChannels` only after `db.transaction` succeeds.
+2. **Cursor Pagination Fix (`src/lib/notifications/service.ts`)**:
+   - Updated `listNotifications` ordering to `orderBy((n) => n.id.desc())` so `.cursor({ id })` pagination works cleanly under Prisma 8 without composite cursor errors.
+3. **Integration Tests (`tests/integration/notification-service.test.ts` & `tests/integration/order-service.test.ts`)**:
+   - Provisioned local test DB `hirrocom_test` and updated `cleanDatabase()` in `order-service.test.ts`.
+   - Added 6 integration tests covering active/inactive `SUPERADMIN` targeting, manager-assigned `COMMERCIAL` creation alerts, stock-conflict rollback atomicity, full status progression + bulk `shipAllReadyOrders`, pre/post-shipment cancellations, carrier returns, exchanges (no `SUPERADMIN` alert), notes edit silence, `unreadOnly` & cursor pagination, cross-user `markNotificationRead` isolation, `markAllNotificationsRead`, and archived-actor username preservation.
+
+### Verification
+- `npx tsc --noEmit --pretty false` — passed (`0` errors).
+- `npm run lint` — passed (`0` errors).
+- `npm test` — passed (`9` test files, `88` tests passed).
+- `npm run test:integration` — passed (`4` test files, `70` tests passed, including `6` new tests in `notification-service.test.ts`).
+
+### Next step
+- **Step 4**: Expose `/api/v1/notifications` REST endpoints and add TanStack Query keys/hooks.

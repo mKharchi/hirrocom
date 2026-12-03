@@ -20,6 +20,16 @@ import {
 } from "./validation";
 import { AuthorizationError, type SafeUser, type UserRole } from "@/lib/auth/types";
 import { canCancelOrders, canExchangeOrders, canReceiveReturn } from "@/lib/auth/permissions";
+import { dispatchExternalNotificationChannels } from "@/lib/notifications/channels";
+import {
+  buildOrderCancelledByCommercialContent,
+  buildOrderCreatedContent,
+  buildOrderStatusChangedContent,
+  notifyActiveSuperadmins,
+  notifyOrderCommercial,
+  type NotificationDbClient,
+} from "@/lib/notifications/service";
+import type { SafeNotification } from "@/lib/notifications/types";
 import { getAlgiersDayBoundary } from "./date";
 import { CANCELLABLE_STATUSES } from "./status-meta";
 
@@ -227,12 +237,13 @@ export async function resolveOrderCommercialId(
 
 export async function createOrder(
   input: CreateOrderInput,
-  commercialId: number
+  commercialId: number,
+  actorId: number = commercialId
 ): Promise<CreateOrderResult> {
   const parsed = createOrderSchema.parse(input);
   const notes = parsed.notes ?? null;
 
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const productIds = parsed.items.map((item) => item.productId);
     const products = await tx.orm.public.Product.where((p) =>
       p.id.in(productIds)
@@ -246,9 +257,12 @@ export async function createOrder(
 
     if (unavailable.length > 0) {
       return {
-        ok: false as const,
-        reason: "unavailable_products" as const,
-        productIds: unavailable.map((item) => item.productId),
+        result: {
+          ok: false as const,
+          reason: "unavailable_products" as const,
+          productIds: unavailable.map((item) => item.productId),
+        },
+        notifications: [] as SafeNotification[],
       };
     }
 
@@ -292,7 +306,10 @@ export async function createOrder(
         `.affectedCount().build()
       );
       if (result.affectedRows !== 1) {
-        return { ok: false as const, reason: "unavailable_products" as const, productIds: [item.productId] };
+        return {
+          result: { ok: false as const, reason: "unavailable_products" as const, productIds: [item.productId] },
+          notifications: [] as SafeNotification[],
+        };
       }
     }
 
@@ -324,9 +341,46 @@ export async function createOrder(
     }
 
     const full = await withOrderIncludes(tx.orm.public.Order.where({ id: order.id })).first();
+    const safeOrder = toSafeOrder(full as OrderRow);
+    const actorName =
+      actorId === commercialId
+        ? safeOrder.commercial?.name ?? null
+        : (await tx.orm.public.User.first({ id: actorId }))?.name ?? null;
 
-    return { ok: true as const, order: toSafeOrder(full as OrderRow) };
+    const adminNotifs = await notifyActiveSuperadmins(tx, {
+      actorId,
+      orderId: order.id,
+      type: "ORDER_CREATED",
+      ...buildOrderCreatedContent({
+        orderId: order.id,
+        customerName: parsed.customerName,
+        actorName,
+      }),
+      excludeActor: true,
+    });
+
+    const commercialNotif = await notifyOrderCommercial(tx, {
+      commercialId,
+      actorId,
+      orderId: order.id,
+      type: "ORDER_CREATED",
+      ...buildOrderCreatedContent({
+        orderId: order.id,
+        customerName: parsed.customerName,
+        assignedToCommercial: true,
+      }),
+    });
+
+    return {
+      result: { ok: true as const, order: safeOrder },
+      notifications: commercialNotif ? [...adminNotifs, commercialNotif] : adminNotifs,
+    };
   });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 export type ListOrdersOptions = {
@@ -448,8 +502,8 @@ export type TransitionResult =
 
 type Actor = { id: number; role: UserRole };
 
-async function reloadOrder(id: number): Promise<SafeOrder> {
-  const order = await withOrderIncludes(db.orm.public.Order.where({ id })).first();
+async function reloadOrder(id: number, client: NotificationDbClient = db): Promise<SafeOrder> {
+  const order = await withOrderIncludes(client.orm.public.Order.where({ id })).first();
   return toSafeOrder(order as OrderRow);
 }
 
@@ -457,14 +511,49 @@ async function recordHistory(
   orderId: number,
   actorId: number,
   previousStatus: SafeOrder["status"],
-  nextStatus: SafeOrder["status"]
+  nextStatus: SafeOrder["status"],
+  client: NotificationDbClient = db
 ) {
-  await db.orm.public.OrderStatusHistory.create({
+  await client.orm.public.OrderStatusHistory.create({
     orderId,
     actorId,
     previousStatus,
     nextStatus,
   });
+}
+
+async function emitOrderStatusChangedNotification(
+  tx: NotificationDbClient,
+  params: {
+    orderId: number;
+    commercialId: number;
+    actorId: number;
+    previousStatus: SafeOrder["status"];
+    nextStatus: SafeOrder["status"];
+    isExchange?: boolean;
+  }
+): Promise<SafeNotification | null> {
+  return notifyOrderCommercial(tx, {
+    commercialId: params.commercialId,
+    actorId: params.actorId,
+    orderId: params.orderId,
+    type: "ORDER_STATUS_CHANGED",
+    ...buildOrderStatusChangedContent({
+      orderId: params.orderId,
+      previousStatus: params.previousStatus,
+      nextStatus: params.nextStatus,
+      isExchange: params.isExchange,
+    }),
+  });
+}
+
+async function dispatchCommittedNotifications(
+  notifications: readonly (SafeNotification | null | undefined)[]
+) {
+  const valid = notifications.filter((item): item is SafeNotification => item != null);
+  if (valid.length > 0) {
+    await dispatchExternalNotificationChannels(valid);
+  }
 }
 
 export async function confirmOrder(
@@ -478,22 +567,39 @@ export async function confirmOrder(
   const parsedNotes = notes === undefined ? undefined : notesSchema.parse(notes);
   const notesToSave = parsedNotes === "" ? undefined : parsedNotes;
 
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
-    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
     const count = await tx.orm.public.Order.where({ id: orderId })
       .where((o) => o.status.eq("PENDING"))
       .updateAndCount({ status: "CONFIRMED", ...(notesToSave !== undefined ? { notes: notesToSave } : {}) });
-    if (count === 0) return { ok: false as const, reason: "conflict" as const };
-    await tx.orm.public.OrderStatusHistory.create({
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    await recordHistory(orderId, actor.id, "PENDING", "CONFIRMED", tx);
+    const notif = await emitOrderStatusChangedNotification(tx, {
       orderId,
+      commercialId: existing.commercialId,
       actorId: actor.id,
       previousStatus: "PENDING",
       nextStatus: "CONFIRMED",
     });
-    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
-    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications: [notif] };
   });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 export async function editNotes(
@@ -524,16 +630,41 @@ export async function claimOrder(
   orderId: number,
   actorId: number
 ): Promise<TransitionResult> {
-  const existing = await db.orm.public.Order.first({ id: orderId });
-  if (!existing) return { ok: false, reason: "not_found" };
+  const txOutcome = await db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
-  const count = await db.orm.public.Order.where({ id: orderId })
-    .where((o) => o.status.eq("CONFIRMED"))
-    .updateAndCount({ status: "PREPARING", preparedById: actorId });
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("CONFIRMED"))
+      .updateAndCount({ status: "PREPARING", preparedById: actorId });
 
-  if (count === 0) return { ok: false, reason: "conflict" };
-  await recordHistory(orderId, actorId, "CONFIRMED", "PREPARING");
-  return { ok: true, order: await reloadOrder(orderId) };
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    await recordHistory(orderId, actorId, "CONFIRMED", "PREPARING", tx);
+    const notif = await emitOrderStatusChangedNotification(tx, {
+      orderId,
+      commercialId: existing.commercialId,
+      actorId,
+      previousStatus: "CONFIRMED",
+      nextStatus: "PREPARING",
+    });
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications: [notif] };
+  });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 /**
@@ -544,16 +675,46 @@ export async function markOrderReady(
   orderId: number,
   actorId: number
 ): Promise<TransitionResult> {
-  const existing = await db.orm.public.Order.first({ id: orderId });
-  if (!existing) return { ok: false, reason: "not_found" };
-  if (existing.preparedById !== actorId) return { ok: false, reason: "forbidden" };
-  const count = await db.orm.public.Order.where({ id: orderId })
-    .where((o) => o.status.eq("PREPARING"))
-    .updateAndCount({ status: "READY" });
+  const txOutcome = await db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    if (existing.preparedById !== actorId) {
+      return {
+        result: { ok: false as const, reason: "forbidden" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("PREPARING"))
+      .updateAndCount({ status: "READY" });
 
-  if (count === 0) return { ok: false, reason: "conflict" };
-  await recordHistory(orderId, actorId, "PREPARING", "READY");
-  return { ok: true, order: await reloadOrder(orderId) };
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    await recordHistory(orderId, actorId, "PREPARING", "READY", tx);
+    const notif = await emitOrderStatusChangedNotification(tx, {
+      orderId,
+      commercialId: existing.commercialId,
+      actorId,
+      previousStatus: "PREPARING",
+      nextStatus: "READY",
+    });
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications: [notif] };
+  });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 /**
@@ -564,22 +725,38 @@ export async function cancelOrder(
   orderId: number,
   actor: Actor
 ): Promise<TransitionResult> {
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
-    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
     if (!CANCELLABLE_STATUSES.includes(existing.status)) {
-      return { ok: false as const, reason: "conflict" as const };
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
     }
 
     const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
     if (!isManager && (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id)) {
-      return { ok: false as const, reason: "forbidden" as const };
+      return {
+        result: { ok: false as const, reason: "forbidden" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
     }
 
     const count = await tx.orm.public.Order.where({ id: orderId })
       .where((o) => o.status.eq(existing.status))
       .updateAndCount({ status: "CANCELLED" });
-    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
     if (["PENDING", "CONFIRMED", "PREPARING", "READY"].includes(existing.status)) {
       const items = await tx.orm.public.OrderItem.where({ orderId }).all();
@@ -593,15 +770,42 @@ export async function cancelOrder(
       }
     }
 
-    await tx.orm.public.OrderStatusHistory.create({
-      orderId,
-      actorId: actor.id,
-      previousStatus: existing.status,
-      nextStatus: "CANCELLED",
-    });
-    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
-    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+    await recordHistory(orderId, actor.id, existing.status, "CANCELLED", tx);
+
+    let notifications: (SafeNotification | null)[] = [];
+    if (actor.role === "COMMERCIAL") {
+      const commercialUser = await tx.orm.public.User.first({ id: actor.id });
+      const commercialName = commercialUser?.name ?? "Commercial";
+      notifications = await notifyActiveSuperadmins(tx, {
+        actorId: actor.id,
+        orderId,
+        type: "ORDER_CANCELLED",
+        ...buildOrderCancelledByCommercialContent({
+          orderId,
+          commercialName,
+          previousStatus: existing.status,
+          nextStatus: "CANCELLED",
+        }),
+      });
+    } else {
+      const notif = await emitOrderStatusChangedNotification(tx, {
+        orderId,
+        commercialId: existing.commercialId,
+        actorId: actor.id,
+        previousStatus: existing.status,
+        nextStatus: "CANCELLED",
+      });
+      notifications = [notif];
+    }
+
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications };
   });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 class ExchangeStockConflict extends Error {}
@@ -626,12 +830,20 @@ export async function exchangeOrder(
   }
 
   try {
-    return await db.transaction(async (tx) => {
+    const txOutcome = await db.transaction(async (tx) => {
       const existing = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
-      if (!existing) return { ok: false as const, reason: "not_found" as const };
+      if (!existing) {
+        return {
+          result: { ok: false as const, reason: "not_found" as const },
+          notifications: [] as (SafeNotification | null)[],
+        };
+      }
       const order = existing as OrderRow;
       if (order.status !== "SHIPPED" && order.status !== "DELIVERED") {
-        return { ok: false as const, reason: "conflict" as const };
+        return {
+          result: { ok: false as const, reason: "conflict" as const },
+          notifications: [] as (SafeNotification | null)[],
+        };
       }
 
       const currentItems = order.items.map(toSafeOrderItem);
@@ -639,7 +851,10 @@ export async function exchangeOrder(
       for (const returned of parsed.returnedItems) {
         const current = currentByProductId.get(returned.productId);
         if (!current || returned.quantity > current.quantity) {
-          return { ok: false as const, reason: "conflict" as const };
+          return {
+            result: { ok: false as const, reason: "conflict" as const },
+            notifications: [] as (SafeNotification | null)[],
+          };
         }
       }
 
@@ -655,7 +870,10 @@ export async function exchangeOrder(
         })
         .map((item) => item.productId);
       if (unavailable.length > 0) {
-        return { ok: false as const, reason: "unavailable_products" as const, productIds: unavailable };
+        return {
+          result: { ok: false as const, reason: "unavailable_products" as const, productIds: unavailable },
+          notifications: [] as (SafeNotification | null)[],
+        };
       }
 
       const returnedByProductId = new Map(parsed.returnedItems.map((item) => [item.productId, item]));
@@ -786,16 +1004,28 @@ export async function exchangeOrder(
         previousTotalAmount: order.totalAmount,
         newTotalAmount: totalAmount.toFixed(2),
       });
-      await tx.orm.public.OrderStatusHistory.create({
+      await recordHistory(orderId, actor.id, order.status, "PENDING", tx);
+
+      const notif = await emitOrderStatusChangedNotification(tx, {
         orderId,
+        commercialId: order.commercialId,
         actorId: actor.id,
         previousStatus: order.status,
         nextStatus: "PENDING",
+        isExchange: true,
       });
 
       const updated = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId }), true).first();
-      return { ok: true as const, order: toSafeOrder(updated as OrderRow) };
+      return {
+        result: { ok: true as const, order: toSafeOrder(updated as OrderRow) },
+        notifications: [notif],
+      };
     });
+
+    if (txOutcome.result.ok) {
+      await dispatchCommittedNotifications(txOutcome.notifications);
+    }
+    return txOutcome.result;
   } catch (error) {
     if (error instanceof ExchangeStockConflict) return { ok: false, reason: "conflict" };
     throw error;
@@ -803,29 +1033,63 @@ export async function exchangeOrder(
 }
 
 export async function shipOrder(orderId: number, actorId?: number): Promise<TransitionResult> {
-  const existing = await db.orm.public.Order.first({ id: orderId });
-  if (!existing) return { ok: false, reason: "not_found" };
+  const txOutcome = await db.transaction(async (tx) => {
+    const existing = await tx.orm.public.Order.first({ id: orderId });
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
-  const count = await db.orm.public.Order.where({ id: orderId })
-    .where((o) => o.status.eq("READY"))
-    .updateAndCount({ status: "SHIPPED" });
+    const count = await tx.orm.public.Order.where({ id: orderId })
+      .where((o) => o.status.eq("READY"))
+      .updateAndCount({ status: "SHIPPED" });
 
-  if (count === 0) return { ok: false, reason: "conflict" };
-  if (actorId !== undefined) {
-    await recordHistory(orderId, actorId, "READY", "SHIPPED");
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+
+    const notifications: (SafeNotification | null)[] = [];
+    if (actorId !== undefined) {
+      await recordHistory(orderId, actorId, "READY", "SHIPPED", tx);
+      const notif = await emitOrderStatusChangedNotification(tx, {
+        orderId,
+        commercialId: existing.commercialId,
+        actorId,
+        previousStatus: "READY",
+        nextStatus: "SHIPPED",
+      });
+      notifications.push(notif);
+    }
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications };
+  });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
   }
-  return { ok: true, order: await reloadOrder(orderId) };
+  return txOutcome.result;
 }
 
 export async function shipAllReadyOrders(actorId?: number): Promise<{
   shippedIds: number[];
   count: number;
 }> {
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const ready = await tx.orm.public.Order.where({ status: "READY" }).all();
-    if (ready.length === 0) return { shippedIds: [] as number[], count: 0 };
+    if (ready.length === 0) {
+      return {
+        result: { shippedIds: [] as number[], count: 0 },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
     const shippedIds: number[] = [];
+    const notifications: (SafeNotification | null)[] = [];
     for (const order of ready) {
       const count = await tx.orm.public.Order.where({ id: order.id })
         .where((o) => o.status.eq("READY"))
@@ -833,18 +1097,27 @@ export async function shipAllReadyOrders(actorId?: number): Promise<{
       if (count === 1) {
         shippedIds.push(order.id);
         if (actorId !== undefined) {
-          await db.orm.public.OrderStatusHistory.create({
+          await recordHistory(order.id, actorId, "READY", "SHIPPED", tx);
+          const notif = await emitOrderStatusChangedNotification(tx, {
             orderId: order.id,
+            commercialId: order.commercialId,
             actorId,
             previousStatus: "READY",
             nextStatus: "SHIPPED",
           });
+          notifications.push(notif);
         }
       }
     }
 
-    return { shippedIds, count: shippedIds.length };
+    return {
+      result: { shippedIds, count: shippedIds.length },
+      notifications,
+    };
   });
+
+  await dispatchCommittedNotifications(txOutcome.notifications);
+  return txOutcome.result;
 }
 
 // ---------------------------------------------------------------------------
@@ -865,31 +1138,75 @@ export async function cancelAfterShipment(
   orderId: number,
   actor: Actor
 ): Promise<CancelAfterShipmentResult> {
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
-    if (!existing) return { ok: false as const, reason: "not_found" as const };
-    if (existing.status !== "SHIPPED") return { ok: false as const, reason: "conflict" as const };
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
+    if (existing.status !== "SHIPPED") {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
     const isManager = canCancelOrders({ id: actor.id, name: "", username: "", role: actor.role });
     if (!isManager && (actor.role !== "COMMERCIAL" || existing.commercialId !== actor.id)) {
-      return { ok: false as const, reason: "forbidden" as const };
+      return {
+        result: { ok: false as const, reason: "forbidden" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
     }
 
     const count = await tx.orm.public.Order.where({ id: orderId })
       .where((o) => o.status.eq("SHIPPED"))
       .updateAndCount({ status: "CANCELLED_AFTER_SHIPMENT" });
-    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
-    await tx.orm.public.OrderStatusHistory.create({
-      orderId,
-      actorId: actor.id,
-      previousStatus: "SHIPPED",
-      nextStatus: "CANCELLED_AFTER_SHIPMENT",
-    });
+    await recordHistory(orderId, actor.id, "SHIPPED", "CANCELLED_AFTER_SHIPMENT", tx);
 
-    const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId })).first();
-    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+    let notifications: (SafeNotification | null)[] = [];
+    if (actor.role === "COMMERCIAL") {
+      const commercialUser = await tx.orm.public.User.first({ id: actor.id });
+      const commercialName = commercialUser?.name ?? "Commercial";
+      notifications = await notifyActiveSuperadmins(tx, {
+        actorId: actor.id,
+        orderId,
+        type: "ORDER_CANCELLED",
+        ...buildOrderCancelledByCommercialContent({
+          orderId,
+          commercialName,
+          previousStatus: "SHIPPED",
+          nextStatus: "CANCELLED_AFTER_SHIPMENT",
+        }),
+      });
+    } else {
+      const notif = await emitOrderStatusChangedNotification(tx, {
+        orderId,
+        commercialId: existing.commercialId,
+        actorId: actor.id,
+        previousStatus: "SHIPPED",
+        nextStatus: "CANCELLED_AFTER_SHIPMENT",
+      });
+      notifications = [notif];
+    }
+
+    const order = await reloadOrder(orderId, tx);
+    return { result: { ok: true as const, order }, notifications };
   });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
 
 export type ReceiveReturnResult =
@@ -913,11 +1230,19 @@ export async function receiveReturn(
     return { ok: false, reason: "forbidden" };
   }
 
-  return db.transaction(async (tx) => {
+  const txOutcome = await db.transaction(async (tx) => {
     const existing = await tx.orm.public.Order.first({ id: orderId });
-    if (!existing) return { ok: false as const, reason: "not_found" as const };
+    if (!existing) {
+      return {
+        result: { ok: false as const, reason: "not_found" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
     if (existing.status !== "CANCELLED_AFTER_SHIPMENT") {
-      return { ok: false as const, reason: "conflict" as const };
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
     }
 
     // Validate returned quantities against stored order lines
@@ -926,7 +1251,10 @@ export async function receiveReturn(
     for (const item of parsed.returnedItems) {
       const orderedQty = quantityByProductId.get(item.productId);
       if (orderedQty === undefined || item.returnedQuantity > orderedQty) {
-        return { ok: false as const, reason: "invalid_quantities" as const };
+        return {
+          result: { ok: false as const, reason: "invalid_quantities" as const },
+          notifications: [] as (SafeNotification | null)[],
+        };
       }
     }
 
@@ -934,7 +1262,12 @@ export async function receiveReturn(
     const count = await tx.orm.public.Order.where({ id: orderId })
       .where((o) => o.status.eq("CANCELLED_AFTER_SHIPMENT"))
       .updateAndCount({ status: "RETURNED" });
-    if (count === 0) return { ok: false as const, reason: "conflict" as const };
+    if (count === 0) {
+      return {
+        result: { ok: false as const, reason: "conflict" as const },
+        notifications: [] as (SafeNotification | null)[],
+      };
+    }
 
     // Restock sellable units (non-archived products only, once)
     for (const item of parsed.returnedItems) {
@@ -966,14 +1299,25 @@ export async function receiveReturn(
       notes: parsed.notes ?? null,
     });
 
-    await tx.orm.public.OrderStatusHistory.create({
+    await recordHistory(orderId, actor.id, "CANCELLED_AFTER_SHIPMENT", "RETURNED", tx);
+
+    const notif = await emitOrderStatusChangedNotification(tx, {
       orderId,
+      commercialId: existing.commercialId,
       actorId: actor.id,
       previousStatus: "CANCELLED_AFTER_SHIPMENT",
       nextStatus: "RETURNED",
     });
 
     const order = await withOrderIncludes(tx.orm.public.Order.where({ id: orderId }), true).first();
-    return { ok: true as const, order: toSafeOrder(order as OrderRow) };
+    return {
+      result: { ok: true as const, order: toSafeOrder(order as OrderRow) },
+      notifications: [notif],
+    };
   });
+
+  if (txOutcome.result.ok) {
+    await dispatchCommittedNotifications(txOutcome.notifications);
+  }
+  return txOutcome.result;
 }
