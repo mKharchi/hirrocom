@@ -1,5 +1,6 @@
 import type { UserRole } from "@/lib/auth/types";
 import type { SafeOrder, SerializedOrderCarrierReturn, SerializedOrderExchange } from "@/lib/orders/types";
+import { fetchJson } from "./fetch";
 import { buildOrderParams, orderKeys } from "./keys";
 
 export type OrderListItem = Omit<SafeOrder, "createdAt" | "updatedAt" | "exchanges" | "carrierReturns"> & {
@@ -29,29 +30,6 @@ export type OrderFilters = {
   limit?: number;
   cursor?: number;
 };
-
-class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number
-  ) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) {
-    const payload = await res.json().catch(() => null);
-    const message =
-      (payload as { error?: { message?: string } })?.error?.message ??
-      `HTTP ${res.status}`;
-    const err = new ApiError(message, res.status);
-    throw err;
-  }
-  return res.json() as Promise<T>;
-}
 
 export function buildOrderListQueryFn(filters: OrderFilters, cursor?: number) {
   return () =>

@@ -15,6 +15,8 @@ import {
   parseNotificationFilters,
 } from "@/lib/notifications/validation";
 import { STATUS_META, STATUS_ORDER } from "@/lib/orders/status-meta";
+import { notificationKeys } from "@/lib/query/keys";
+import { buildNotificationParams } from "@/lib/query/notifications";
 
 describe("notification query validation", () => {
   it("accepts valid unreadOnly, limit, and cursor params", () => {
@@ -152,5 +154,32 @@ describe("notification channel dispatcher", () => {
 
     expect(getRegisteredExternalChannels()).toEqual([]);
     expect(called).toBe(false);
+  });
+});
+
+describe("notification query keys and params", () => {
+  it("scopes notification keys by userId and role", () => {
+    expect(notificationKeys.all(1, "SUPERADMIN")).toEqual([
+      "notifications",
+      1,
+      "SUPERADMIN",
+    ]);
+    expect(notificationKeys.list(2, "COMMERCIAL", { limit: 20 })).toEqual([
+      "notifications",
+      2,
+      "COMMERCIAL",
+      "list",
+      { limit: 20 },
+    ]);
+    expect(notificationKeys.list(1, "SUPERADMIN")).not.toEqual(
+      notificationKeys.list(2, "SUPERADMIN")
+    );
+  });
+
+  it("builds notification query strings with defaults and filters", () => {
+    expect(buildNotificationParams()).toBe("limit=20");
+    expect(
+      buildNotificationParams({ unreadOnly: true, limit: 50, cursor: 12 })
+    ).toBe("unreadOnly=true&limit=50&cursor=12");
   });
 });

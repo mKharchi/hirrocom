@@ -93,3 +93,27 @@ Plan reference: [iteration-11.md](./iteration-11.md)
 
 ### Next step
 - **Step 4**: Expose `/api/v1/notifications` REST endpoints and add TanStack Query keys/hooks.
+
+---
+
+## Step 4 — Notification REST API Endpoints & TanStack Query Layer (`Completed`)
+
+### What was done
+1. **REST API Routes (`src/app/api/v1/notifications/**`)**:
+   - `GET /api/v1/notifications` (`src/app/api/v1/notifications/route.ts`): authenticates via `requireCurrentUser()`, validates `unreadOnly`, `limit`, and `cursor` with `parseNotificationFilters`, and returns `{ data, unreadCount, nextCursor }` scoped strictly to `recipientId = user.id`.
+   - `PATCH /api/v1/notifications/[id]/read` (`src/app/api/v1/notifications/[id]/read/route.ts`): validates positive integer `id` (`400`), calls `markNotificationRead(user.id, numericId)`, and returns `404` when missing or owned by another user or `200 { data }`.
+   - `POST /api/v1/notifications/read-all` (`src/app/api/v1/notifications/read-all/route.ts`): marks all unread notifications for the authenticated user as read and returns `{ data: { updatedCount } }`.
+2. **TanStack Query Layer (`src/lib/query/**`)**:
+   - Extracted shared `ApiError` and `fetchJson` into `src/lib/query/fetch.ts` and updated `src/lib/query/orders.ts` to reuse it without duplicating fetch/error logic.
+   - Added `notificationKeys` (`all`, `list`) in `src/lib/query/keys.ts` scoped by `userId` and `role`.
+   - Created `src/lib/query/notifications.ts` with `buildNotificationParams`, `fetchNotifications`, `markNotificationReadRequest`, `markAllNotificationsReadRequest`, and `notificationsQueryOptions` (30-second visible-tab polling).
+3. **Unit Tests (`tests/unit/notifications.test.ts`)**:
+   - Added unit coverage for `notificationKeys` scoping and `buildNotificationParams`.
+
+### Verification
+- `npx tsc --noEmit --pretty false` — passed (`0` errors).
+- `npm run lint` — passed (`0` errors).
+- `npm test` — passed (`9` test files, `90` tests passed).
+
+### Next step
+- **Step 5**: Install `toastify-js`, build `NotificationBell` + toast watcher, integrate into `AdminNav` & `CommercialNav`, and wire `?orderId=` deep-linking.

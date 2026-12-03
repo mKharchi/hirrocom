@@ -31,6 +31,16 @@ export const productKeys = {
   ) => ["products", userId, role, "list", filters ?? {}] as const,
 };
 
+export const notificationKeys = {
+  all: (userId: number, role: UserRole) => ["notifications", userId, role] as const,
+
+  list: (
+    userId: number,
+    role: UserRole,
+    filters?: { unreadOnly?: boolean; limit?: number; cursor?: number }
+  ) => ["notifications", userId, role, "list", filters ?? {}] as const,
+};
+
 /** Builds a URL query string from an order filters record. */
 export function buildOrderParams(
   filters: {
