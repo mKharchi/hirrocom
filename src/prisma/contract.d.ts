@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d8fb5e885ae6609a59d3d673e73fe18c24cfa30de37087766039774be18331a6'>;
+  StorageHashBase<'24286339be510300016a9adbb1aebf2b77513dbb8c4af5d64baaa182b17132fb'>;
 export type ExecutionHash =
-  ExecutionHashBase<'b0bdc94f3fe84921d698ba6ede454a57ff6d29c5ae8efd8047bb150ec5f079f0'>;
+  ExecutionHashBase<'964895cc14147784097525e77136041bb604de051893e44d75277187f1eeceab'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -278,6 +278,12 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly Notification: {
+        readonly type: {
+          readonly output: 'ORDER_CREATED' | 'ORDER_CANCELLED' | 'ORDER_STATUS_CHANGED';
+          readonly input: 'ORDER_CREATED' | 'ORDER_CANCELLED' | 'ORDER_STATUS_CHANGED';
+        };
+      };
       readonly Order: {
         readonly reductionType: {
           readonly output: 'PERCENTAGE' | 'FIXED';
@@ -427,6 +433,12 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly Notification: {
+      readonly type: {
+        readonly output: 'ORDER_CREATED' | 'ORDER_CANCELLED' | 'ORDER_STATUS_CHANGED';
+        readonly input: 'ORDER_CREATED' | 'ORDER_CANCELLED' | 'ORDER_STATUS_CHANGED';
+      };
+    };
     readonly Order: {
       readonly reductionType: {
         readonly output: 'PERCENTAGE' | 'FIXED';
@@ -582,6 +594,22 @@ export namespace Models {
     windowStartedAt: FieldOutputTypes['public']['AuthThrottle']['windowStartedAt'];
     readonly [RelationKeys]?: never;
   };
+  export type public_Notification = {
+    actorId: FieldOutputTypes['public']['Notification']['actorId'];
+    createdAt: FieldOutputTypes['public']['Notification']['createdAt'];
+    id: FieldOutputTypes['public']['Notification']['id'];
+    isRead: FieldOutputTypes['public']['Notification']['isRead'];
+    message: FieldOutputTypes['public']['Notification']['message'];
+    orderId: FieldOutputTypes['public']['Notification']['orderId'];
+    readAt: FieldOutputTypes['public']['Notification']['readAt'];
+    recipientId: FieldOutputTypes['public']['Notification']['recipientId'];
+    title: FieldOutputTypes['public']['Notification']['title'];
+    type: FieldOutputTypes['public']['Notification']['type'];
+    actor: public_User | null;
+    order: public_Order | null;
+    recipient: public_User;
+    readonly [RelationKeys]?: 'actor' | 'order' | 'recipient';
+  };
   export type public_Order = {
     commercialId: FieldOutputTypes['public']['Order']['commercialId'];
     commune: FieldOutputTypes['public']['Order']['commune'];
@@ -603,10 +631,17 @@ export namespace Models {
     commercial: public_User;
     exchanges: public_OrderExchange[];
     items: public_OrderItem[];
+    notifications: public_Notification[];
     preparedBy: public_User | null;
     statusHistory: public_OrderStatusHistory[];
     readonly [RelationKeys]?:
-      'carrierReturns' | 'commercial' | 'exchanges' | 'items' | 'preparedBy' | 'statusHistory';
+      | 'carrierReturns'
+      | 'commercial'
+      | 'exchanges'
+      | 'items'
+      | 'notifications'
+      | 'preparedBy'
+      | 'statusHistory';
   };
   export type public_OrderCarrierReturn = {
     actorId: FieldOutputTypes['public']['OrderCarrierReturn']['actorId'];
@@ -703,6 +738,8 @@ export namespace Models {
     carrierReturns: public_OrderCarrierReturn[];
     createdBy: public_User | null;
     exchanges: public_OrderExchange[];
+    notificationsActed: public_Notification[];
+    notificationsReceived: public_Notification[];
     orders: public_Order[];
     ordersPrepared: public_Order[];
     productsCreated: public_Product[];
@@ -713,6 +750,8 @@ export namespace Models {
       | 'carrierReturns'
       | 'createdBy'
       | 'exchanges'
+      | 'notificationsActed'
+      | 'notificationsReceived'
       | 'orders'
       | 'ordersPrepared'
       | 'productsCreated'
@@ -725,6 +764,7 @@ export namespace Models {
 export declare const models: {
   public: {
     AuthThrottle: Models.public_AuthThrottle;
+    Notification: Models.public_Notification;
     Order: Models.public_Order;
     OrderCarrierReturn: Models.public_OrderCarrierReturn;
     OrderExchange: Models.public_OrderExchange;
@@ -806,6 +846,153 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly Notification: {
+              columns: {
+                readonly actorId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isRead: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly message: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly orderId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly readAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly recipientId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'Notification_actorId_idx_a58f6b4b';
+                  readonly prefix: 'Notification_actorId_idx';
+                  readonly columns: readonly ['actorId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_orderId_idx_d284871b';
+                  readonly prefix: 'Notification_orderId_idx';
+                  readonly columns: readonly ['orderId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_recipientId_createdAt_idx_4cb575bd';
+                  readonly prefix: 'Notification_recipientId_createdAt_idx';
+                  readonly columns: readonly ['recipientId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_recipientId_idx_c9527cf8';
+                  readonly prefix: 'Notification_recipientId_idx';
+                  readonly columns: readonly ['recipientId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_recipientId_isRead_createdAt_idx_f5035d6e';
+                  readonly prefix: 'Notification_recipientId_isRead_createdAt_idx';
+                  readonly columns: readonly ['recipientId', 'isRead', 'createdAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Notification';
+                    readonly columns: readonly ['recipientId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Notification';
+                    readonly columns: readonly ['actorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Notification';
+                    readonly columns: readonly ['orderId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Order';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Order: {
               columns: {
@@ -1719,6 +1906,14 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly NotificationType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'ORDER_CREATED',
+                'ORDER_CANCELLED',
+                'ORDER_STATUS_CHANGED',
+              ];
+            };
             readonly OrderStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -1761,6 +1956,10 @@ type ContractBase = Omit<
     readonly AuthThrottle: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthThrottle';
+    };
+    readonly Notification: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Notification';
     };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
     readonly OrderCarrierReturn: {
@@ -1838,6 +2037,106 @@ type ContractBase = Omit<
                 readonly lockedUntil: { readonly column: 'lockedUntil' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly windowStartedAt: { readonly column: 'windowStartedAt' };
+              };
+            };
+          };
+          readonly Notification: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isRead: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly message: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly orderId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly readAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly recipientId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly order: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Order';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['orderId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly recipient: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['recipientId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Notification';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly isRead: { readonly column: 'isRead' };
+                readonly message: { readonly column: 'message' };
+                readonly orderId: { readonly column: 'orderId' };
+                readonly readAt: { readonly column: 'readAt' };
+                readonly recipientId: { readonly column: 'recipientId' };
+                readonly title: { readonly column: 'title' };
+                readonly type: { readonly column: 'type' };
               };
             };
           };
@@ -1968,6 +2267,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'OrderItem';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['orderId'];
+                };
+              };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -2617,6 +2927,28 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['actorId'];
                 };
               };
+              readonly notificationsActed: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
+              readonly notificationsReceived: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recipientId'];
+                };
+              };
               readonly orders: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2701,6 +3033,14 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly NotificationType: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'ORDER_CREATED'; readonly value: 'ORDER_CREATED' },
+              { readonly name: 'ORDER_CANCELLED'; readonly value: 'ORDER_CANCELLED' },
+              { readonly name: 'ORDER_STATUS_CHANGED'; readonly value: 'ORDER_STATUS_CHANGED' },
+            ];
+          };
           readonly OrderStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -2737,6 +3077,11 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
+          readonly NotificationType: readonly [
+            { readonly name: 'ORDER_CREATED'; readonly value: 'ORDER_CREATED' },
+            { readonly name: 'ORDER_CANCELLED'; readonly value: 'ORDER_CANCELLED' },
+            { readonly name: 'ORDER_STATUS_CHANGED'; readonly value: 'ORDER_STATUS_CHANGED' },
+          ];
           readonly OrderStatus: readonly [
             { readonly name: 'PENDING'; readonly value: 'PENDING' },
             { readonly name: 'CONFIRMED'; readonly value: 'CONFIRMED' },
@@ -2825,6 +3170,18 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'AuthThrottle';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Notification';
+            readonly field: 'createdAt';
             readonly namespace: 'public';
           };
         },

@@ -13,6 +13,7 @@ const BULK_SHIPPERS = ORDER_MANAGERS;
 const ALL_ORDERS_READERS = ORDER_MANAGERS;
 const ORDER_EXPORTERS = roleSet("SUPERADMIN", "ORDER_MANAGER");
 const COMMERCIAL_LOOKUP_ALLOWED = roleSet("SUPERADMIN", "ORDER_MANAGER");
+const NOTIFICATION_RECIPIENTS = roleSet("SUPERADMIN", "COMMERCIAL");
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPERADMIN: "Superadmin",
@@ -72,6 +73,10 @@ export function canExportOrders(user: SafeUser) {
 
 export function canLookupCommercials(user: SafeUser) {
   return hasRole(user, COMMERCIAL_LOOKUP_ALLOWED);
+}
+
+export function canReceiveNotifications(user: SafeUser) {
+  return hasRole(user, NOTIFICATION_RECIPIENTS);
 }
 
 export function assertCapability(allowed: boolean, message = "Accès refusé") {

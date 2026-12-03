@@ -25,6 +25,12 @@ enum ReductionType {
   FIXED
 }
 
+enum NotificationType {
+  ORDER_CREATED
+  ORDER_CANCELLED
+  ORDER_STATUS_CHANGED
+}
+
 model User {
   id              Int                  @id @default(autoincrement())
   username        String               @unique
@@ -42,8 +48,10 @@ model User {
   ordersPrepared  Order[]              @relation("OrderPreparer")
   statusActions   OrderStatusHistory[] @relation("StatusActor")
   exchanges       OrderExchange[]      @relation("ExchangeActor")
-  carrierReturns  OrderCarrierReturn[] @relation("CarrierReturnActor")
-  sessions        Session[]            @relation("UserSessions")
+  carrierReturns        OrderCarrierReturn[] @relation("CarrierReturnActor")
+  notificationsReceived Notification[]       @relation("NotificationRecipient")
+  notificationsActed    Notification[]       @relation("NotificationActor")
+  sessions              Session[]            @relation("UserSessions")
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 
@@ -109,6 +117,7 @@ model Order {
   statusHistory   OrderStatusHistory[]
   exchanges       OrderExchange[]
   carrierReturns  OrderCarrierReturn[]
+  notifications   Notification[]
   createdAt       DateTime             @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt
 
@@ -177,4 +186,24 @@ model OrderCarrierReturn {
   createdAt      DateTime @default(now()) @onCreate(now())
 
   @@index([orderId, createdAt])
+}
+
+model Notification {
+  id          Int              @id @default(autoincrement())
+  recipientId Int
+  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     Int?
+  actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  orderId     Int?
+  order       Order?           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  title       String
+  message     String
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now()) @onCreate(now())
+
+  @@index([recipientId, isRead, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([orderId])
 }

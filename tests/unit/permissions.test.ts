@@ -11,6 +11,7 @@ import {
   canBulkShipOrders,
   canExportOrders,
   canLookupCommercials,
+  canReceiveNotifications,
   homePathFor,
 } from "@/lib/auth/permissions";
 import { USER_ROLES, type SafeUser, type UserRole } from "@/lib/auth/types";
@@ -135,5 +136,14 @@ describe("capability matrix", () => {
     expect(canLookupCommercials(user("STOCK_MANAGER"))).toBe(false);
     expect(canLookupCommercials(user("COMMERCIAL"))).toBe(false);
     expect(canLookupCommercials(user("PRODUCT_MANAGER"))).toBe(false);
+  });
+
+  // canReceiveNotifications — SUPERADMIN and COMMERCIAL only
+  it("canReceiveNotifications: SUPERADMIN and COMMERCIAL only", () => {
+    expect(canReceiveNotifications(user("SUPERADMIN"))).toBe(true);
+    expect(canReceiveNotifications(user("COMMERCIAL"))).toBe(true);
+    expect(canReceiveNotifications(user("PRODUCT_MANAGER"))).toBe(false);
+    expect(canReceiveNotifications(user("ORDER_MANAGER"))).toBe(false);
+    expect(canReceiveNotifications(user("STOCK_MANAGER"))).toBe(false);
   });
 });
