@@ -344,12 +344,35 @@ test.describe("in-app notifications and toastify alerts", () => {
         .getByRole("button", { name: /Notifications \(1 non lue\)/i });
       await expect(mobileBell).toBeVisible();
       await mobileBell.click();
-      await expect(mobilePage.getByRole("dialog", { name: "Centre de notifications" })).toBeVisible();
+      const notificationDialog = mobilePage.getByRole("dialog", {
+        name: "Centre de notifications",
+      });
+      await expect(notificationDialog).toBeVisible();
+
+      await mobilePage.setViewportSize({ width: 320, height: 640 });
+      const dialogBounds = await notificationDialog.boundingBox();
+      expect(dialogBounds).not.toBeNull();
+      expect(dialogBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(320);
 
       const overflow = await mobilePage.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth
       );
       expect(overflow).toBe(false);
+
+      await mobilePage.getByRole("button", { name: "Ouvrir le menu" }).click();
+      const sidebarBell = mobilePage
+        .locator("#admin-navigation")
+        .getByRole("button", { name: /Notifications/i });
+      await sidebarBell.click();
+      const sidebarDialog = mobilePage.getByRole("dialog", {
+        name: "Centre de notifications",
+      });
+      await expect(sidebarDialog).toBeVisible();
+      const sidebarDialogBounds = await sidebarDialog.boundingBox();
+      expect(sidebarDialogBounds).not.toBeNull();
+      expect(sidebarDialogBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(sidebarDialogBounds!.x + sidebarDialogBounds!.width).toBeLessThanOrEqual(320);
     } finally {
       await mobilePage.close();
     }

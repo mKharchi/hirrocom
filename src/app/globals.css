@@ -2408,7 +2408,7 @@ tbody tr:hover {
   padding: 0;
 }
 
-.notification-list li + li {
+.notification-list li+li {
   border-top: 1px solid var(--border);
 }
 
@@ -2534,5 +2534,70 @@ tbody tr:hover {
 @media (max-width: 980px) {
   .notification-popover {
     width: min(340px, calc(100vw - 1.25rem));
+  }
+}
+
+@media (max-width: 480px) {
+  .notification-popover {
+    position: fixed;
+    inset: 4.5rem .5rem auto;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-height: calc(100dvh - 5rem);
+  }
+
+  .notification-popover-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notification-popover-body {
+    min-height: 0;
+    max-height: none;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .notification-mark-all {
+    width: 100%;
+    min-height: 2.5rem;
+    white-space: normal;
+  }
+
+  .notification-item-top {
+    flex-wrap: wrap;
+  }
+
+  .notification-item-title,
+  .notification-item-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .toastify.hirrocom-toast {
+    right: .5rem;
+    left: .5rem;
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+}
+
+@media (max-width: 380px) {
+
+  .admin-mobile-role,
+  .commercial-mobile-role {
+    display: none;
+  }
+
+  .admin-mobile-header,
+  .commercial-mobile-header {
+    padding-right: .75rem;
+  }
+
+  .admin-mobile-brand,
+  .commercial-mobile-brand {
+    min-width: 0;
   }
 }
