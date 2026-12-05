@@ -4,6 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
+import {
+  NotificationBell,
+  NotificationToastWatcher,
+} from "@/app/components/notification-bell";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import type { SafeUser } from "@/lib/auth/types";
 import { Logo } from "@/app/components/logo";
@@ -35,12 +39,16 @@ export function AdminNav({ user }: { user: SafeUser }) {
 
   return (
     <>
+      <NotificationToastWatcher user={user} />
       <header className="admin-mobile-header" aria-label="En-tête administratif mobile">
         <Link className="brand-lockup admin-mobile-brand" href={links[0]?.href ?? "/admin/commandes"} aria-label="hirrocom — accueil">
           <Logo />
           <span>hirrocom</span>
         </Link>
-        <span className="admin-mobile-role">{ROLE_LABELS[user.role]}</span>
+        <div className="mobile-header-actions">
+          <NotificationBell user={user} variant="header" />
+          <span className="admin-mobile-role">{ROLE_LABELS[user.role]}</span>
+        </div>
       </header>
       <button type="button" className="menu-toggle admin-menu-toggle" aria-label="Ouvrir le menu" aria-expanded={isOpen} aria-controls="admin-navigation" onClick={() => setIsOpen(true)}>
         <span /><span /><span />
@@ -52,7 +60,10 @@ export function AdminNav({ user }: { user: SafeUser }) {
             <Logo />
             <span>hirrocom</span>
           </Link>
-          <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
+          <div className="sidebar-top-actions">
+            <NotificationBell user={user} variant="sidebar" />
+            <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
+          </div>
         </div>
         <p className="sidebar-role">{ROLE_LABELS[user.role]}</p>
         <div className="sidebar-section-label">Espace de travail</div>

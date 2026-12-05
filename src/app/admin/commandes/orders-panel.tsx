@@ -1,9 +1,11 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ManagerOrderCreateDialog } from "@/app/admin/components/manager-order-create-dialog";
+import { OrderDeepLinkSync } from "@/app/components/order-deep-link";
+import { fetchJson } from "@/lib/query/fetch";
 import { buildOrderListQueryFn } from "@/lib/query/orders";
 import { orderKeys } from "@/lib/query/keys";
 import type { SafeUser, UserRole } from "@/lib/auth/types";
@@ -239,6 +241,7 @@ export function AdminOrdersPanel({
   canBulkShip: boolean;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const ownerOptions = owners ?? commercials;
 
   const [filters, setFilters] = useState<OrderFilters>(EMPTY_FILTERS);
@@ -327,6 +330,37 @@ export function AdminOrdersPanel({
     normalizeOrder(order as unknown as RawOrder)
   );
   const orders = [...todayOrders, ...earlierOrders];
+  const ordersRef = useRef<OrderView[]>(orders);
+  useEffect(() => {
+    ordersRef.current = [...todayOrders, ...earlierOrders];
+  });
+
+  const handleDeepLinkOrderId = useCallback(async (orderId: number) => {
+    setActionError("");
+    const localMatch = ordersRef.current.find((item) => item.id === orderId);
+    if (localMatch) {
+      setDetailOrder(localMatch);
+      return;
+    }
+    try {
+      const response = await fetchJson<{ data: RawOrder }>(`/api/v1/orders/${orderId}`);
+      setDetailOrder(normalizeOrder(response.data));
+    } catch {
+      // Ignore inaccessible or nonexistent order deep-links.
+    }
+  }, []);
+
+  const closeDetailModal = useCallback(() => {
+    setDetailOrder(null);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("orderId")) {
+        params.delete("orderId");
+        const nextQuery = params.toString();
+        router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+      }
+    }
+  }, [pathname, router]);
   const loading = todayQuery.isPending || earlierQuery.isPending;
   const error = todayQuery.error instanceof Error
     ? todayQuery.error.message
@@ -809,6 +843,9 @@ export function AdminOrdersPanel({
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
+      <Suspense fallback={null}>
+        <OrderDeepLinkSync onOrderId={handleDeepLinkOrderId} />
+      </Suspense>
       <section className="card">
         <div className="admin-orders-toolbar">
           <div className="admin-orders-heading">
@@ -1017,7 +1054,7 @@ export function AdminOrdersPanel({
 
       {/* Detail Modal */}
       {detailOrder ? (
-        <div style={overlayStyle} role="presentation" onClick={() => setDetailOrder(null)}>
+        <div style={overlayStyle} role="presentation" onClick={closeDetailModal}>
           <div
             style={modalStyle}
             role="dialog"
@@ -1052,7 +1089,7 @@ export function AdminOrdersPanel({
                 type="button"
                 className="button-secondary"
                 style={{ padding: ".45rem .8rem", fontSize: ".85rem" }}
-                onClick={() => setDetailOrder(null)}
+                onClick={closeDetailModal}
               >
                 Fermer
               </button>

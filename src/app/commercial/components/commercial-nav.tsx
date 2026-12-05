@@ -4,6 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogoutButton } from "@/app/components/logout-button";
+import {
+  NotificationBell,
+  NotificationToastWatcher,
+} from "@/app/components/notification-bell";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import type { SafeUser } from "@/lib/auth/types";
 import { Logo } from "@/app/components/logo";
@@ -23,13 +27,17 @@ export function CommercialNav({ user }: { user: SafeUser }) {
 
   return (
     <>
+      <NotificationToastWatcher user={user} />
       <header className="commercial-topbar">
         <div className="commercial-mobile-header" aria-label="En-tête commercial mobile">
           <Link className="brand-lockup commercial-mobile-brand" href="/commercial" aria-label="hirrocom — accueil">
             <Logo/>
             <span>hirrocom</span>
           </Link>
-          <span className="commercial-mobile-role">{ROLE_LABELS[user.role]}</span>
+          <div className="mobile-header-actions">
+            <NotificationBell user={user} variant="header" />
+            <span className="commercial-mobile-role">{ROLE_LABELS[user.role]}</span>
+          </div>
         </div>
         <div className="commercial-topbar-inner">
           <Link className="brand-lockup commercial-brand" href="/commercial" aria-label="hirrocom — accueil">
@@ -53,6 +61,7 @@ export function CommercialNav({ user }: { user: SafeUser }) {
             })}
           </nav>
           <div className="commercial-topbar-account">
+            <NotificationBell user={user} variant="header" />
             <div className="commercial-user-label">
               <strong style={{
                 fontSize:"1.2em"

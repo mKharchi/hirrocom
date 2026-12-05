@@ -14,6 +14,7 @@ import {
   listNotificationsQuerySchema,
   parseNotificationFilters,
 } from "@/lib/notifications/validation";
+import { getNotificationTargetHref } from "@/app/components/notification-bell";
 import { STATUS_META, STATUS_ORDER } from "@/lib/orders/status-meta";
 import { notificationKeys } from "@/lib/query/keys";
 import { buildNotificationParams } from "@/lib/query/notifications";
@@ -181,5 +182,12 @@ describe("notification query keys and params", () => {
     expect(
       buildNotificationParams({ unreadOnly: true, limit: 50, cursor: 12 })
     ).toBe("unreadOnly=true&limit=50&cursor=12");
+  });
+
+  it("maps notification target links by role and orderId", () => {
+    expect(getNotificationTargetHref("SUPERADMIN", 42)).toBe("/admin/commandes?orderId=42");
+    expect(getNotificationTargetHref("SUPERADMIN", null)).toBe("/admin/commandes");
+    expect(getNotificationTargetHref("COMMERCIAL", 77)).toBe("/commercial/commandes?orderId=77");
+    expect(getNotificationTargetHref("COMMERCIAL", null)).toBe("/commercial/commandes");
   });
 });

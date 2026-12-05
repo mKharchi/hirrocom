@@ -117,3 +117,35 @@ Plan reference: [iteration-11.md](./iteration-11.md)
 
 ### Next step
 - **Step 5**: Install `toastify-js`, build `NotificationBell` + toast watcher, integrate into `AdminNav` & `CommercialNav`, and wire `?orderId=` deep-linking.
+
+---
+
+## Step 5 — UI: `toastify-js` Alerts, `NotificationBell`, Nav Integration & Order Deep-Linking (`Completed`)
+
+### What was done
+1. **Package Installation (`package.json` & `package-lock.json`)**:
+   - Installed `toastify-js` (`^1.12.0`) and `@types/toastify-js` (`^1.12.4`, installed with `--legacy-peer-deps` due to the existing `vitest@5.1.1` / `@types/node@20` optional peer constraint).
+   - Imported `"toastify-js/src/toastify.css"` in `src/app/layout.tsx` before `./globals.css`.
+2. **Notification UI & Toast Watcher (`src/app/components/notification-bell.tsx`)**:
+   - Implemented `NotificationToastWatcher` (mounted once per nav shell) with per-user `sessionStorage` + in-memory `seenIds` deduplication so:
+     - Historical unread notifications do not flood the screen on initial login,
+     - Desktop + mobile nav markup never trigger duplicate toasts,
+     - New unread notifications trigger a `toastify-js` toast popup (`duration: 6000`, `close: true`, `stopOnFocus: true`, `ariaLive: "polite"`), announce to a DOM live region ref, invalidate `orderKeys.all`, and on click mark read + navigate to the linked order.
+   - Implemented `NotificationBell` popover with unread badge (`99+` cap), `"Tout marquer comme lu"`, unread highlighting, `Escape` / outside-click dismissal, and click-to-mark-read navigation.
+   - Added `clearSeenNotificationsCache()` and called it in `src/app/components/logout-button.tsx` on logout.
+3. **Nav Integration & Styling (`AdminNav`, `CommercialNav`, `globals.css`)**:
+   - Added `NotificationToastWatcher` and `NotificationBell` to `src/app/admin/components/admin-nav.tsx` (rendered only when `canReceiveNotifications(user)` — `SUPERADMIN`) and `src/app/commercial/components/commercial-nav.tsx` (`COMMERCIAL`), covering both desktop and mobile headers.
+   - Added `.notification-bell-*`, `.notification-popover*`, `.notification-item*`, and `.toastify.hirrocom-toast*` styles in `src/app/globals.css`.
+4. **Order Deep-Linking (`?orderId=`)**:
+   - Created `src/app/components/order-deep-link.tsx` (`OrderDeepLinkSync`) using `useSearchParams()`.
+   - Integrated `<Suspense fallback={null}><OrderDeepLinkSync ... /></Suspense>` in `src/app/admin/commandes/orders-panel.tsx` and `src/app/commercial/commandes/orders-panel.tsx`, falling back to `GET /api/v1/orders/:id` when an order isn't on the active page and stripping `orderId` from the URL when closing the modal.
+5. **Unit Tests (`tests/unit/notifications.test.ts`)**:
+   - Added `getNotificationTargetHref` assertions for `SUPERADMIN` and `COMMERCIAL`.
+
+### Verification
+- `npx tsc --noEmit --pretty false` — passed (`0` errors).
+- `npm run lint` — passed (`0` errors).
+- `npm test` — passed (`9` test files, `91` tests passed).
+
+### Next step
+- **Step 6**: Add Playwright E2E coverage (`tests/e2e/notifications.spec.ts`), run the full verification suite (`prisma migration check`, `tsc`, `lint`, `test`, `test:integration`, `test:e2e`, `build`), and finalize docs.

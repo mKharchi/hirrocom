@@ -1,9 +1,11 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { OrderDeepLinkSync } from "@/app/components/order-deep-link";
 import { CANCELLABLE_STATUSES } from "@/lib/orders/status-meta";
+import { fetchJson } from "@/lib/query/fetch";
 import { buildOrderListQueryFn } from "@/lib/query/orders";
 import { orderKeys } from "@/lib/query/keys";
 import {
@@ -149,6 +151,7 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
   initialEarlierNextCursor: number | null;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [selected, setSelected] = useState<ClientOrder | null>(null);
   const [status, setStatus] = useState<ClientOrder["status"] | "">("");
   const [cancelCandidate, setCancelCandidate] = useState<ClientOrder | null>(null);
@@ -179,6 +182,37 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
 
   const todayOrders = useMemo(() => (todayQuery.data?.pages.flatMap((page) => page.data) ?? []).map(toClientOrder).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [todayQuery.data]);
   const earlierOrders = useMemo(() => (earlierQuery.data?.pages.flatMap((page) => page.data) ?? []).map(toClientOrder).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [earlierQuery.data]);
+  const allLoadedOrdersRef = useRef<ClientOrder[]>([]);
+  useEffect(() => {
+    allLoadedOrdersRef.current = [...todayOrders, ...earlierOrders];
+  }, [todayOrders, earlierOrders]);
+
+  const handleDeepLinkOrderId = useCallback(async (orderId: number) => {
+    setActionError("");
+    const localMatch = allLoadedOrdersRef.current.find((item) => item.id === orderId);
+    if (localMatch) {
+      setSelected(localMatch);
+      return;
+    }
+    try {
+      const response = await fetchJson<{ data: Parameters<typeof toClientOrder>[0] }>(`/api/v1/orders/${orderId}`);
+      setSelected(toClientOrder(response.data));
+    } catch {
+      // Ignore inaccessible or nonexistent order deep-links.
+    }
+  }, []);
+
+  const closeSelectedModal = useCallback(() => {
+    setSelected(null);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("orderId")) {
+        params.delete("orderId");
+        const nextQuery = params.toString();
+        router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+      }
+    }
+  }, [pathname, router]);
   const refreshMessage = todayQuery.isFetching || earlierQuery.isFetching ? "Actualisation des commandes…" : "";
   const selectedFinancials = selected ? orderFinancials(selected) : null;
 
@@ -210,6 +244,9 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
   }
 
   return <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+    <Suspense fallback={null}>
+      <OrderDeepLinkSync onOrderId={handleDeepLinkOrderId} />
+    </Suspense>
     {todayQuery.isError || earlierQuery.isError ? <p className="form-error" role="alert">Impossible d’actualiser les commandes.</p> : null}
     {refreshMessage ? <p className="muted" role="status" style={{ margin: 0 }}>{refreshMessage}</p> : null}
     <label className="field" style={{ maxWidth: "320px" }}>
@@ -227,6 +264,6 @@ export function OrdersPanel({ currentUserId, initialTodayOrders, initialEarlierO
 
     {cancelAfterShipmentCandidate ? <div role="presentation" onClick={() => !actionPending && setCancelAfterShipmentCandidate(null)} style={{ position: "fixed", inset: 0, background: "#17203399", display: "grid", placeItems: "center", padding: "1.5rem", zIndex: 40 }}><div role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()} className="card" style={{ maxWidth: "460px", width: "100%" }}><h2>Annulation client — Commande #{cancelAfterShipmentCandidate.id} ?</h2><p className="muted">Le colis est déjà expédié. Le stock ne sera restauré qu’à sa réception et après inspection.</p>{actionError ? <p className="form-error">{actionError}</p> : null}<div className="actions-row" style={{ justifyContent: "flex-end" }}><button type="button" className="button-secondary" disabled={actionPending} onClick={() => setCancelAfterShipmentCandidate(null)}>Retour</button><button type="button" className="button-danger" disabled={actionPending} onClick={cancelAfterShipment}>{actionPending ? "Enregistrement…" : "Enregistrer l’annulation client"}</button></div></div></div> : null}
 
-    {selected ? <div role="presentation" onClick={() => setSelected(null)} style={{ position: "fixed", inset: 0, background: "rgba(17, 24, 39, 0.72)", display: "grid", placeItems: "center", padding: "1.25rem", zIndex: 100 }}><div role="dialog" aria-modal="true" aria-label={`Détail de la commande #${selected.id}`} onClick={(event) => event.stopPropagation()} style={{ background: "#fff", borderRadius: "16px", width: "min(100%, 650px)", maxHeight: "88vh", overflowY: "auto", padding: "1.75rem" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}><div><p className="eyebrow" style={{ margin: 0 }}>Détail de la commande #{selected.id}</p><h2 style={{ margin: ".25rem 0" }}>{selected.customerName}</h2><p className="muted" style={{ margin: 0 }}>Créée le {formatDateTime(selected.createdAt)}</p></div><span className={ORDER_STATUS_BADGES[selected.status]}>{ORDER_STATUS_LABELS[selected.status]}</span></div><dl className="detail-list" style={{ marginTop: "1rem" }}><div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div><div><dt>Adresse</dt><dd>{selected.wilaya} — {selected.commune}</dd></div><div><dt>Notes</dt><dd>{selected.notes || "Aucune remarque."}</dd></div></dl><div className="table-wrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>{selected.items.map((item) => <tr key={item.id}><td>{item.productName}</td><td>{item.quantity}</td><td>{formatPrice(item.unitPrice)}</td><td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td></tr>)}</tbody></table></div><div className="cart-total" style={{ marginTop: "1rem" }}><span>Total</span><span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span></div>{selectedFinancials?.hasReduction ? <p className="muted">{formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)} : − {formatPrice(selectedFinancials.reductionAmount)}</p> : null}<ExchangeHistory order={selected} /><CarrierReturnHistory order={selected} /><div className="actions-row" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>{isCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelCandidate(selected)}>Annuler</button> : null}{isPostShipmentCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelAfterShipmentCandidate(selected)}>Annulation client</button> : null}<button type="button" className="button-secondary" onClick={() => setSelected(null)}>Fermer</button></div></div></div> : null}
+    {selected ? <div role="presentation" onClick={closeSelectedModal} style={{ position: "fixed", inset: 0, background: "rgba(17, 24, 39, 0.72)", display: "grid", placeItems: "center", padding: "1.25rem", zIndex: 100 }}><div role="dialog" aria-modal="true" aria-label={`Détail de la commande #${selected.id}`} onClick={(event) => event.stopPropagation()} style={{ background: "#fff", borderRadius: "16px", width: "min(100%, 650px)", maxHeight: "88vh", overflowY: "auto", padding: "1.75rem" }}><div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}><div><p className="eyebrow" style={{ margin: 0 }}>Détail de la commande #{selected.id}</p><h2 style={{ margin: ".25rem 0" }}>{selected.customerName}</h2><p className="muted" style={{ margin: 0 }}>Créée le {formatDateTime(selected.createdAt)}</p></div><span className={ORDER_STATUS_BADGES[selected.status]}>{ORDER_STATUS_LABELS[selected.status]}</span></div><dl className="detail-list" style={{ marginTop: "1rem" }}><div><dt>Téléphone</dt><dd>{selected.customerPhone}</dd></div><div><dt>Adresse</dt><dd>{selected.wilaya} — {selected.commune}</dd></div><div><dt>Notes</dt><dd>{selected.notes || "Aucune remarque."}</dd></div></dl><div className="table-wrap"><table><thead><tr><th>Produit</th><th>Qté</th><th>P.U.</th><th>Sous-total</th></tr></thead><tbody>{selected.items.map((item) => <tr key={item.id}><td>{item.productName}</td><td>{item.quantity}</td><td>{formatPrice(item.unitPrice)}</td><td>{formatPrice(lineTotal(item.unitPrice, item.quantity))}</td></tr>)}</tbody></table></div><div className="cart-total" style={{ marginTop: "1rem" }}><span>Total</span><span>{formatPrice(selectedFinancials?.total ?? selected.totalAmount)}</span></div>{selectedFinancials?.hasReduction ? <p className="muted">{formatReductionLabel(selectedFinancials.reductionType, selectedFinancials.reductionValue)} : − {formatPrice(selectedFinancials.reductionAmount)}</p> : null}<ExchangeHistory order={selected} /><CarrierReturnHistory order={selected} /><div className="actions-row" style={{ justifyContent: "flex-end", marginTop: "1rem" }}>{isCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelCandidate(selected)}>Annuler</button> : null}{isPostShipmentCancellable(selected) ? <button type="button" className="button-danger" onClick={() => setCancelAfterShipmentCandidate(selected)}>Annulation client</button> : null}<button type="button" className="button-secondary" onClick={closeSelectedModal}>Fermer</button></div></div></div> : null}
   </div>;
 }

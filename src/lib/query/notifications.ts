@@ -57,7 +57,7 @@ export function notificationsQueryOptions(
 ) {
   return {
     queryKey: notificationKeys.list(userId, role, filters),
-    staleTime: 30_000,
+    staleTime: 0,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,

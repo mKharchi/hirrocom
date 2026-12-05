@@ -5,6 +5,7 @@ import { db } from "@/prisma/db";
 const PASSWORD = "un-mot-de-passe-solide";
 
 async function cleanDatabase() {
+  await db.orm.public.Notification.where((n) => n.id.gt(0)).deleteAll();
   await db.orm.public.Session.where((session) => session.id.gt(0)).deleteAll();
   await db.orm.public.AuthThrottle.where((throttle) => throttle.key.gt("")).deleteAll();
   await db.orm.public.OrderItem.where((item) => item.id.gt(0)).deleteAll();
