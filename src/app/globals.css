@@ -523,6 +523,7 @@ h2 {
 
 .sidebar-bottom {
   margin-top: auto;
+
   padding: 1rem .2rem .15rem;
   border-top: 1px solid #ffffff14;
 }
@@ -1098,6 +1099,13 @@ tbody tr:hover {
   .app-shell {
     display: block;
   }
+
+.sidebar-bottom {
+  margin-top: 20rem;
+  
+  padding: 1rem .2rem .15rem;
+  border-top: 1px solid #ffffff14;
+}
 
   .app-sidebar {
     position: fixed;
