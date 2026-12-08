@@ -129,7 +129,7 @@ const overlayStyle = {
   display: "grid",
   placeItems: "center",
   padding: "1.5rem",
-  zIndex: 40,
+  zIndex: 2147483647,
 } as const;
 
 const modalStyle = {

@@ -531,6 +531,7 @@ test.describe("order workflow API and manager order creation", () => {
       const created = await commercialApi.post("/api/v1/orders", {
         data: {
           items: [{ productId: 7001, quantity: 3 }],
+          notes: "Note privée de la commande",
           customerName: "Retour transporteur",
           customerPhone: "0550 11 22 33",
           wilaya: "Alger",
@@ -555,9 +556,15 @@ test.describe("order workflow API and manager order creation", () => {
         await expect(row).toContainText("Expédiée");
         await expect(row.getByRole("button", { name: "Annulation client" })).toBeVisible();
         await expect(row.getByRole("button", { name: "Annuler", exact: true })).toHaveCount(0);
-        await commercialPage.getByRole("button", { name: "Annulation client" }).first().click();
-        const confirmation = commercialPage.getByRole("dialog");
+        await row.getByRole("button", { name: "Détail" }).click();
+        const detail = commercialPage.getByRole("dialog", { name: `Détail de la commande #${order.id}` });
+        await detail.getByRole("button", { name: "Annulation client" }).click();
+        const confirmation = commercialPage.getByRole("dialog").filter({
+          hasText: `Annulation client — Commande #${order.id}`,
+        });
         await expect(confirmation).toContainText(`Annulation client — Commande #${order.id}`);
+        await expect(confirmation.locator("xpath=..")).toHaveCSS("z-index", "2147483647");
+        await expect(detail.locator("xpath=..")).toHaveCSS("z-index", "100");
         await confirmation.getByRole("button", { name: "Enregistrer l’annulation client" }).click();
         await expect(row).toContainText("Annulée après expédition");
       } finally {
@@ -606,6 +613,8 @@ test.describe("order workflow API and manager order creation", () => {
         await expect(detail).toContainText("Retours transporteur");
         await expect(detail).toContainText("1 remis en stock");
         await expect(detail).toContainText("Colis partiellement abîmé");
+        await expect(detail.getByText("Note privée de la commande")).toHaveCount(0);
+        await expect(detail.locator("dt", { hasText: "Notes" })).toHaveCount(0);
         await expect(detail.getByRole("button", { name: /Réceptionner|Annulation client/ })).toHaveCount(0);
       } finally {
         await returnedCommercialContext.close();

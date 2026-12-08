@@ -812,7 +812,7 @@ tbody tr:hover {
 
 .modal-backdrop {
   position: fixed;
-  z-index: 50;
+  z-index: 1001;
   inset: 0;
   display: grid;
   overflow-y: auto;
@@ -2030,7 +2030,7 @@ tbody tr:hover {
 .manager-order-overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 1000;
   display: grid;
   place-items: center;
   padding: 1rem;
