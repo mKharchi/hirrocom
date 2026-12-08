@@ -2636,6 +2636,14 @@ tbody tr:hover {
   color: var(--muted);
 }
 
+.route-loading-overlay {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  min-height: 100dvh;
+  background: #f7f7f5ed;
+}
+
 .route-loading p {
   margin: 0;
   font-size: .9rem;

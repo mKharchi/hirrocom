@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { NavigationLink } from "@/app/components/navigation-link";
 import { LogoutButton } from "@/app/components/logout-button";
 import {
   NotificationBell,
@@ -30,25 +30,25 @@ export function CommercialNav({ user }: { user: SafeUser }) {
       <NotificationToastWatcher user={user} />
       <header className="commercial-topbar">
         <div className="commercial-mobile-header" aria-label="En-tête commercial mobile">
-          <Link className="brand-lockup commercial-mobile-brand" href="/commercial" aria-label="hirrocom — accueil">
+          <NavigationLink className="brand-lockup commercial-mobile-brand" href="/commercial" aria-label="hirrocom — accueil">
             <Logo/>
             <span>hirrocom</span>
-          </Link>
+          </NavigationLink>
           <div className="mobile-header-actions">
             <NotificationBell user={user} variant="header" />
             <span className="commercial-mobile-role">{ROLE_LABELS[user.role]}</span>
           </div>
         </div>
         <div className="commercial-topbar-inner">
-          <Link className="brand-lockup commercial-brand" href="/commercial" aria-label="hirrocom — accueil">
+          <NavigationLink className="brand-lockup commercial-brand" href="/commercial" aria-label="hirrocom — accueil">
             <Logo />
             <span>hirrocom</span>
-          </Link>
+          </NavigationLink>
           <nav className="commercial-topbar-links" aria-label="Navigation commercial">
             {links.map((link) => {
               const active = isActiveLink(pathname, link.href);
               return (
-                <Link
+                <NavigationLink
                   key={link.href}
                   href={link.href}
                   className={`commercial-topbar-link ${active ? "is-active" : ""}`}
@@ -56,7 +56,7 @@ export function CommercialNav({ user }: { user: SafeUser }) {
                 >
                   <span className="nav-icon" aria-hidden="true">{link.icon}</span>
                   {link.label}
-                </Link>
+                </NavigationLink>
               );
             })}
           </nav>
@@ -94,10 +94,10 @@ export function CommercialNav({ user }: { user: SafeUser }) {
         id="commercial-navigation"
       >
         <div className="sidebar-top">
-          <Link className="brand-lockup" href="/commercial" onClick={() => setIsOpen(false)}>
+          <NavigationLink className="brand-lockup" href="/commercial" onClick={() => setIsOpen(false)}>
             <Logo />
             <span>hirrocom</span>
-          </Link>
+          </NavigationLink>
           <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
         </div>
         <p className="sidebar-role">{ROLE_LABELS[user.role]}</p>
@@ -106,7 +106,7 @@ export function CommercialNav({ user }: { user: SafeUser }) {
           {links.map((link) => {
             const active = isActiveLink(pathname, link.href);
             return (
-              <Link
+              <NavigationLink
                 key={link.href}
                 href={link.href}
                 className={`admin-nav-link ${active ? "admin-nav-link-active" : ""}`}
@@ -115,7 +115,7 @@ export function CommercialNav({ user }: { user: SafeUser }) {
               >
                 <span className="nav-icon" aria-hidden="true">{link.icon}</span>
                 {link.label}
-              </Link>
+              </NavigationLink>
             );
           })}
         </nav>

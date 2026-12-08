@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useStartNavigation } from "@/app/providers";
 import { canReceiveNotifications } from "@/lib/auth/permissions";
 import type { SafeUser, UserRole } from "@/lib/auth/types";
 import type { SerializedNotification } from "@/lib/notifications/types";
@@ -114,7 +115,9 @@ function buildToastNode(item: SerializedNotification): HTMLDivElement {
 
 function useNotificationNavigation(user: SafeUser) {
   const router = useRouter();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
+  const startNavigation = useStartNavigation();
 
   return useCallback(
     async (item: SerializedNotification) => {
@@ -128,9 +131,13 @@ function useNotificationNavigation(user: SafeUser) {
           // Navigate even if mark-read fails transiently.
         }
       }
-      router.push(getNotificationTargetHref(user.role, item.orderId));
+      const target = getNotificationTargetHref(user.role, item.orderId);
+      if (new URL(target, window.location.href).pathname !== pathname) {
+        startNavigation();
+      }
+      router.push(target);
     },
-    [queryClient, router, user.id, user.role]
+    [pathname, queryClient, router, startNavigation, user.id, user.role]
   );
 }
 

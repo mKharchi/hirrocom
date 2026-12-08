@@ -1,7 +1,20 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { RouteLoader } from "./components/route-loader";
+
+const startNavigationContext = createContext<() => void>(() => {});
+
+type PendingNavigation = {
+  sourcePath: string;
+  startedAt: number;
+};
+
+export function useStartNavigation() {
+  return useContext(startNavigationContext);
+}
 
 function makeQueryClient() {
   return new QueryClient({
@@ -36,9 +49,31 @@ function getQueryClient() {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => getQueryClient());
+  const pathname = usePathname();
+  const [pendingNavigation, setPendingNavigation] =
+    useState<PendingNavigation | null>(null);
+  const startNavigation = useCallback(() => {
+    setPendingNavigation({ sourcePath: pathname, startedAt: Date.now() });
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingNavigation || pathname === pendingNavigation.sourcePath) return;
+
+    const remaining = Math.max(
+      0,
+      250 - (Date.now() - pendingNavigation.startedAt)
+    );
+    const timeout = window.setTimeout(() => setPendingNavigation(null), remaining);
+    return () => window.clearTimeout(timeout);
+  }, [pathname, pendingNavigation]);
 
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <startNavigationContext.Provider value={startNavigation}>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        {pendingNavigation ? <RouteLoader overlay /> : null}
+      </QueryClientProvider>
+    </startNavigationContext.Provider>
   );
 }
 

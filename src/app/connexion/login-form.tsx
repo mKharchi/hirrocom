@@ -3,6 +3,7 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { useStartNavigation } from "@/app/providers";
 import { homePathFor } from "@/lib/auth/permissions";
 import type { UserRole } from "@/lib/auth/types";
 
@@ -13,6 +14,7 @@ function useHydrated() {
 
 export function LoginForm() {
   const router = useRouter();
+  const startNavigation = useStartNavigation();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const hydrated = useHydrated();
@@ -35,6 +37,7 @@ export function LoginForm() {
     }
     const role = payload?.data?.role as UserRole | undefined;
     const destination = role ? homePathFor(role) : "/connexion";
+    startNavigation();
     router.push(destination);
     router.refresh();
   }

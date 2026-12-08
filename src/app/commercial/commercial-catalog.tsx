@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useStartNavigation } from "@/app/providers";
 import type { SafeProduct } from "@/lib/products/types";
 import { ALGERIA_WILAYAS, getCommunesForWilaya } from "@/lib/geo/algeria";
 import {
@@ -79,6 +80,7 @@ export function CommercialCatalog({
   initialProducts: SafeProduct[];
 }) {
   const router = useRouter();
+  const startNavigation = useStartNavigation();
 
   const products = initialProducts;
   const [search, setSearch] = useState<string>("");
@@ -182,10 +184,11 @@ export function CommercialCatalog({
   useEffect(() => {
     if (!confirmed) return;
     const timer = setTimeout(() => {
+      startNavigation();
       router.push("/commercial/commandes");
     }, 4000);
     return () => clearTimeout(timer);
-  }, [confirmed, router]);
+  }, [confirmed, router, startNavigation]);
 
   function draftFor(productId: number): number {
     return drafts[productId] ?? 1;
@@ -249,6 +252,7 @@ export function CommercialCatalog({
   }
 
   function goToOrders() {
+    startNavigation();
     router.push("/commercial/commandes");
     router.refresh();
   }

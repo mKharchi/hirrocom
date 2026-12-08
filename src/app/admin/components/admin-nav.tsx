@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { NavigationLink } from "@/app/components/navigation-link";
 import { LogoutButton } from "@/app/components/logout-button";
 import {
   NotificationBell,
@@ -41,10 +41,10 @@ export function AdminNav({ user }: { user: SafeUser }) {
     <>
       <NotificationToastWatcher user={user} />
       <header className="admin-mobile-header" aria-label="En-tête administratif mobile">
-        <Link className="brand-lockup admin-mobile-brand" href={links[0]?.href ?? "/admin/commandes"} aria-label="hirrocom — accueil">
+        <NavigationLink className="brand-lockup admin-mobile-brand" href={links[0]?.href ?? "/admin/commandes"} aria-label="hirrocom — accueil">
           <Logo />
           <span>hirrocom</span>
-        </Link>
+        </NavigationLink>
         <div className="mobile-header-actions">
           <NotificationBell user={user} variant="header" />
           <span className="admin-mobile-role">{ROLE_LABELS[user.role]}</span>
@@ -56,10 +56,10 @@ export function AdminNav({ user }: { user: SafeUser }) {
       <button type="button" className={`sidebar-backdrop ${isOpen ? "is-visible" : ""}`} aria-label="Fermer le menu" tabIndex={isOpen ? 0 : -1} onClick={() => setIsOpen(false)} />
       <aside className={`app-sidebar ${isOpen ? "is-open" : ""}`} id="admin-navigation">
         <div className="sidebar-top">
-          <Link className="brand-lockup" href={links[0]?.href ?? "/admin/commandes"} onClick={() => setIsOpen(false)}>
+          <NavigationLink className="brand-lockup" href={links[0]?.href ?? "/admin/commandes"} onClick={() => setIsOpen(false)}>
             <Logo />
             <span>hirrocom</span>
-          </Link>
+          </NavigationLink>
           <div className="sidebar-top-actions">
             <NotificationBell user={user} variant="sidebar" />
             <button type="button" className="menu-close" aria-label="Fermer le menu" onClick={() => setIsOpen(false)}>×</button>
@@ -71,7 +71,7 @@ export function AdminNav({ user }: { user: SafeUser }) {
           {links.map((link) => {
             const isActive = pathname.startsWith(link.href);
             return (
-              <Link
+              <NavigationLink
                 key={link.href}
                 href={link.href}
                 className={`admin-nav-link ${isActive ? "admin-nav-link-active" : ""}`}
@@ -79,7 +79,7 @@ export function AdminNav({ user }: { user: SafeUser }) {
                 onClick={() => setIsOpen(false)}
               >
                 <span className="nav-icon" aria-hidden="true">{link.icon}</span>{link.label}
-              </Link>
+              </NavigationLink>
             );
           })}
         </nav>
