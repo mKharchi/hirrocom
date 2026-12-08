@@ -16,6 +16,8 @@
     "test:e2e": "tsx scripts/run-with-test-db.ts --migrate npx playwright test"
   },
   "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21",
     "@prisma/orm-postgres": "^8.0.0-rc.24",
     "@tanstack/react-query": "^5.108.4",
     "algeria-wilayas-communes": "^1.0.0",
