@@ -468,33 +468,35 @@ export function ProductsPanel({
 
       {/* Product List */}
       <section className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.8rem" }}>
+        <div className="products-catalogue-toolbar">
           <h2>Catalogue ({filteredProducts.length})</h2>
-          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap", alignItems: "center" }}>
-            <button type="button" onClick={startCreatingProduct}>
-              + Ajouter un produit
-            </button>
-            {canCreateOrder ? (
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={() => setOrderFormOpen(true)}
-              >
-                Créer une commande
+          <div className="products-catalogue-controls">
+            <div className="products-catalogue-actions">
+              <button type="button" onClick={startCreatingProduct}>
+                + Ajouter un produit
               </button>
-            ) : null}
+              {canCreateOrder ? (
+                <button
+                  type="button"
+                  className="button-secondary"
+                  onClick={() => setOrderFormOpen(true)}
+                >
+                  Créer une commande
+                </button>
+              ) : null}
+            </div>
             <input
               type="search"
               placeholder="Rechercher (nom ou référence)…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ margin: 0, padding: "0.45rem 0.7rem", width: "48.5%" }}
+              className="products-catalogue-search"
               aria-label="Rechercher des produits"
             />
             <select
               value={availabilityFilter}
               onChange={(e) => setAvailabilityFilter(e.target.value)}
-              style={{ padding: "0.45rem 0.6rem", borderRadius: "8px", border: "1px solid var(--border)" }}
+              className="products-catalogue-filter"
               aria-label="Filtrer par disponibilité"
             >
               <option value="all">Tous</option>

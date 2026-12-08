@@ -592,6 +592,55 @@ h2 {
   padding: clamp(1.15rem, 2vw, 1.65rem);
 }
 
+.products-catalogue-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.products-catalogue-toolbar h2 {
+  margin-bottom: 0;
+}
+
+.products-catalogue-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+  min-width: 0;
+}
+
+.products-catalogue-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.products-catalogue-actions button {
+  min-width: 0;
+}
+
+.products-catalogue-actions button:only-child {
+  grid-column: 1 / -1;
+}
+
+.products-catalogue-search,
+.products-catalogue-filter {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.products-catalogue-search {
+  padding: .45rem .7rem;
+}
+
+.products-catalogue-filter {
+  padding: .45rem .6rem;
+}
+
 .notice {
   display: flex;
   align-items: flex-start;
@@ -1286,6 +1335,11 @@ tbody tr:hover {
 }
 
 @media (max-width: 720px) {
+  .products-catalogue-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .8rem;
+  }
+
   .commercial-topbar {
     display: block;
     min-height: 64px;
