@@ -2570,6 +2570,44 @@ tbody tr:hover {
 
 /* Empty / loading / error */
 
+.route-loading {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: .9rem;
+
+  background: var(--background);
+  color: var(--muted);
+}
+
+.route-loading p {
+  margin: 0;
+  font-size: .9rem;
+}
+
+.route-loading-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--border);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: route-loading-spin .75s linear infinite;
+}
+
+@keyframes route-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-loading-spinner {
+    animation: none;
+  }
+}
+
 .notification-empty {
   margin: 0;
   padding: 1.5rem 1rem;
